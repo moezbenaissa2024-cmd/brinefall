@@ -5,7 +5,7 @@ from PIL import Image
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','web','assets')
 Z=sys.argv[1];SPP=int(os.environ.get('SPP','64'));rnd=random.Random(3)
 bpy.ops.wm.read_factory_settings(use_empty=True);S=bpy.context.scene
-MATS={'floor':(.3,.31,.29),'tile':(.05,.17,.16),'wall':(.5,.46,.35),'steel':(.22,.24,.24),'metal':(.3,.3,.3),'teal':(.05,.2,.2),'ochre':(.5,.26,.05),'red':(.35,.05,.03),'rust':(.28,.12,.05),'brass':(.5,.32,.1),'dark':(.03,.03,.035),'cloth':(.22,.13,.09),'coral':(.4,.1,.12),'kelp':(.04,.12,.05),'eAmber':(1,.55,.18),'eCyan':(.2,.8,1),'eGreen':(.3,1,.5),'eRed':(1,.12,.06),'eWhite':(1,.95,.8)}
+MATS={'floor':(.3,.31,.29),'tile':(.05,.17,.16),'wall':(.5,.46,.35),'steel':(.22,.24,.24),'metal':(.3,.3,.3),'teal':(.05,.2,.2),'ochre':(.5,.26,.05),'red':(.35,.05,.03),'rust':(.28,.12,.05),'brass':(.5,.32,.1),'dark':(.03,.03,.035),'cloth':(.22,.13,.09),'coral':(.4,.1,.12),'kelp':(.04,.12,.05),'wood':(.22,.11,.04),'felt':(.02,.13,.11),'snow':(.8,.86,.9),'eAmber':(1,.55,.18),'eCyan':(.2,.8,1),'eGreen':(.3,1,.5),'eRed':(1,.12,.06),'eWhite':(1,.95,.8)}
 MN=list(MATS)
 M={}
 for n,c in MATS.items():
@@ -72,7 +72,7 @@ def blob(c,r,mat,sq=(1,1,1),nz=.25,sub=2):
 Tr=lambda x,y,z,a=0:Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(a),4,'Z')
 Rx=lambda a:Matrix.Rotation(math.radians(a),4,'X');Ry=lambda a:Matrix.Rotation(math.radians(a),4,'Y')
 def lamp(p,c,e,r=.12,vis=True):
-    e*={'facility':2.7,'arena':1.9,'hub':1.7}[Z]
+    e*={'facility':2.7,'arena':1.9,'hub':1.7,'table':1.6}[Z]
     l=bpy.data.lights.new('l','POINT');l.color=c;l.energy=e;l.shadow_soft_size=r;o=bpy.data.objects.new('l',l);o.location=p;S.collection.objects.link(o)
     lamps.append([round(p[0],2),round(p[2],2),round(-p[1],2),*[round(v*e,1) for v in c]])
 AMB=(1,.62,.28);CY=(.25,.75,1);GR=(.35,1,.55);RD=(1,.13,.07);WH=(1,.9,.72)
@@ -284,41 +284,91 @@ if Z=='facility':
     marks['spawn']=[[-26,.2,-24]];marks['cells']=[[-9.6,1,-21],[9.8,1,-21.2],[-1,1,-22],[32.6,1,-9.5],[27,1,1.8],[19.6,1,7],[12.6,1,23.6],[-9,1,26],[5,1,24],[-20.4,1,2.6],[-28,1,-11],[28.4,1,-21.4],[23,1,25.2],[-28.8,1,24.6],[-24,1,20.4],[8.2,4.9,3.8],[-8,4.9,-4.2]]
     marks['mon']=[[26,0,-24],[26,0,24],[-26,0,24],[29,0,1],[0,0,24],[0,0,-24]]
     LS=(2048,2048)
+def ramp(x0,x1,y,w,h,mat):
+    """walkable slope from x0 (height h) down to x1 (floor), with a flat deck before x0"""
+    xs=[(x0[0],0),(x0[0],h),(x0[1],h),(x1,0)];V=[(x,y+s*w/2,z) for s in(-1,1) for x,z in xs];add(V,[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],mat)
+def drift(x,y,r,h=.16):
+    bm=bmesh.new();bmesh.ops.create_icosphere(bm,subdivisions=3,radius=1);from mathutils import noise;o=rnd.random()*50;V=[]
+    for v in bm.verts:p=v.co*(1+.3*noise.noise(v.co*1.7+Vector((o,0,0))));V.append((x+p.x*r,y+p.y*r*.8,-.03+max(-.02,p.z)*h))
+    bm.verts.index_update();add(V,[tuple(v.index for v in f.verts) for f in bm.faces],'snow');bm.free()
+def gate(cx,cy,R,t,name,c,e):
+    """brass dive-bell doorway set against a round wall, facing the room centre"""
+    x,y=cx+R*math.cos(t),cy+R*math.sin(t);T=Tr(x,y,0,math.degrees(t)+90);A=[(1.12*math.cos(q),0,1.55+1.12*math.sin(q)) for q in[i*math.pi/16 for i in range(17)]]
+    path=[(1.12,0,0),(1.12,0,.8)]+A+[(-1.12,0,.8),(-1.12,0,0)];tube([(T@Vector(p))[:] for p in path],.17,'brass',12);tube([(T@Vector((p[0]*1.2,-.14,p[2]*1.06)))[:] for p in path],.1,'teal',10)
+    for q in range(9):a=q*math.pi/8;lathe([(.05,.0),(.045,.05),(0,.065)],'brass',T@Matrix.Translation((1.12*math.cos(a),.15,1.55+1.12*math.sin(a)))@Rx(-90),10)
+    rlathe([(0,0),(1.5,0),(1.5,.06),(1.42,.1),(0,.1)],'metal',T@Matrix.Translation((0,.55,0)),36,.03);rbox((2.0,.12,.44),'wood',T@Matrix.Translation((0,.12,3.12)),.05,3)
+    p=T@Vector((0,1.1,1.6));lamp(p,c,e,.5);d=T.to_3x3()@Vector((0,1,0));marks.setdefault('gates',[]).append([round(x,3),round(-y,3),round(d.x,4),round(-d.y,4),name])
 if Z=='hub':
-    room(0,0,20,14,5.4,1.8,3.2);room(17.5,1,9,9,3.6,1.0,1.6);hall((9,1),(14,1),2.2,2.9);
-    room(0,9.2,4.2,4.2,4.2,1.9,kind='c')  # moon pool alcove (bell dock)
-    # ribs around the main vault
-    for x in(-6,-2,2,6):
-        P=[(x,-6.92,0),(x,-6.92,3.7)]+[(x,-5.2-1.68*math.cos(t),3.62+1.7*math.sin(t)) for t in(.3,.6,.9,1.2,1.5)]+[(x,0,5.33)];P+= [(x,-p[1],p[2]) for p in P[::-1][1:]]
-        if abs(x)<5:P=[p for p in P if not(p[1]>5 and p[2]<4.3)] if abs(x)<4 else P
-        tube(P,.14,'teal',8)
+    room(0,0,20,14,5.4,1.8,3.2);room(17.5,1,9,9,3.6,1.0,1.6);hall((9,1),(14,1),2.2,2.9)
+    room(0,18.5,9.6,9.6,8.4,3.6,kind='c',n=64);hall((0,6),(0,11),5.4,4.3)   # hall of gates
+    for x in(-6,-3.4,3.4,6):
+        P=[(x,-6.92,0),(x,-6.92,3.7)]+[(x,-5.2-1.68*math.cos(t),3.62+1.7*math.sin(t)) for t in(.3,.6,.9,1.2,1.5)]+[(x,0,5.33)];P+= [(x,-p[1],p[2]) for p in P[::-1][1:]];tube(P,.14,'teal',8)
     for x,y in((-6.6,-3),(-6.6,3),(0,-2.6),(0,2.6),(6.4,-3),(6.4,3)):cage((x,y,4.7),WH if x==0 else AMB,95)
     for x in(-4,0,4):porthole(x,-6.88,2.3,90,1.05,75)
-    rlathe([(0,.05),(1.75,.05)],'eCyan',Tr(0,9.4,0),40);rlathe([(1.75,0),(1.75,.35),(2.1,.42),(2.25,.3),(2.25,0)],'brass',Tr(0,9.4,0),40,.06);lamp((0,9.4,1.2),CY,90,.7);marks['pool']=[0,.32,-9.4,1.75]
     pipe([(-9.7,6.6,4.2),(-9.7,-6.6,4.2)],.18,'rust');pipe([(9.7,-1.5,3.8),(9.7,-6.3,3.8)],.16,'brass');pipe([(-9.2,-6.0,0),(-9.2,-6.0,4.4)],.2,'teal')
-    # terminal alcove: housing at the west wall (faces +x)
-    T=Tr(-8.6,0,0,-90)
+    # hall of gates: five doors around the tree
+    G=[('dive',-1.22+math.pi,CY),('outbreak',-2.13+math.pi*1.0,GR),('roulette',math.pi/2,AMB),('monster',-1.0,RD),('pvp',-1.9,WH)]
+    G=[('dive',2.98,CY),('outbreak',2.27,GR),('roulette',1.5708,AMB),('pvp',.87,WH),('monster',.16,RD)]
+    for n,t,c in G:gate(0,18.5,8.75,t,n,c,95)
+    for t in(2.625,1.92,1.22,.515):
+        column(9.0*math.cos(t),18.5+9.0*math.sin(t),6.2,.26)
+        cage((7.3*math.cos(t),18.5+7.3*math.sin(t),6.3),AMB,85)
+    for t,m in((-.45,'red'),(-2.7,'teal')):barrel(8.6*math.cos(t),18.5+8.6*math.sin(t),m)
+    rlathe([(0,0),(2.3,0),(2.3,.16),(2.1,.34),(1.7,.36),(0,.36)],'brass',Tr(0,18.5,0),48,.06);rlathe([(0,.34),(2.05,.34),(1.6,.46),(.8,.54),(0,.56)],'snow',Tr(0,18.5,0),40,.05)
+    for k in range(5):t=k*1.2566;lamp((2.6*math.cos(t),18.5+2.6*math.sin(t),1.5+k*.55),(AMB,RD,GR,CY,AMB)[k],34,.5)
+    marks['tree']=[[0,-18.5,6.6,.5],[-8.4,4.7,2.9,0],[8.2,-3.9,2.9,0]]
+    for i in range(34):t=rnd.random()*6.28;d=rnd.uniform(6.2,9.0);drift(d*math.cos(t),18.5+d*math.sin(t),rnd.uniform(.35,.9),rnd.uniform(.08,.2)) if abs(math.sin((t-.16)*4.42))>.55 or math.sin(t)<-.1 else None
+    for i in range(20):sx=rnd.choice((-1,1));drift(sx*rnd.uniform(8.3,9.5),rnd.uniform(-6,6) if sx>0 and 0 else rnd.choice((-1,1))*rnd.uniform(4.2,6.2),rnd.uniform(.4,.9),rnd.uniform(.08,.18))
+    # computer housing on a raised deck with a ramp
+    ramp((-8.3,-5.9),-4.7,0,4.6,.42,'metal');T=Tr(-8.6,0,0,-90)
     k=[(-.75,0),(.32,0),(.4,.12),(.34,.62),(.46,.74),(.44,.82),(-.1,.97),(-.22,1.05),(-.3,2.05),(-.5,2.3),(-.75,2.3)];w=3.3;n=len(k)
     bm=bmesh.new();vs=[bm.verts.new((sx*w/2,p[0],p[1])) for sx in(-1,1) for p in k];[bm.faces.new([vs[i] for i in f]) for f in [(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]+[tuple(range(n)),tuple(range(n,2*n))]];bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bmesh.ops.bevel(bm,geom=bm.edges[:],offset=.06,segments=3,profile=.5,affect='EDGES');bm.verts.index_update();add([v.co[:] for v in bm.verts],[tuple(v.index for v in f.verts) for f in bm.faces],'teal',T);bm.free()
     for x,r in((-1.18,.33),(1.18,.33)):rlathe([(r+.1,-.06),(r+.12,.06),(r+.03,.13),(r-.02,.05)],'brass',T@Matrix.Translation((x,-.22,1.55))@Rx(-84),32,.03)
     rbox((1.5,.24,1.08),'brass',T@Matrix.Translation((0,-.3,1.57))@Rx(6),.12,4)
     for x in(-1.72,1.72):tube([(T@Vector((x,-.3,0)))[:],(T@Vector((x,-.3,2.2)))[:],(T@Vector((x*.8,-.45,2.75)))[:],(T@Vector((x*.5,-.6,3.1)))[:]],.09,'brass',10)
-    rlathe([(0,2.3),(.28,2.3),(.26,2.42),(.12,2.5),(.12,2.75),(0,2.8)],'brass',T@Matrix.Translation((0,-.45,0)),20,.03);marks['pc']=[-8.6,0,0]
-    # seats, barrels, growth
-    for x,y in((4.2,-4.6),(-4.4,-4.7)):table(x,y)
+    rlathe([(0,2.3),(.28,2.3),(.26,2.42),(.12,2.5),(.12,2.75),(0,2.8)],'brass',T@Matrix.Translation((0,-.45,0)),20,.03);marks['pc']=[-8.6,0,0];lamp((-7.2,0,2.6),WH,26,.4)
+    for x,y in((4.6,-4.6),(-4.2,-4.8)):table(x,y)
     for x,y,m in((8.6,5.2,'teal'),(8.0,5.7,'ochre'),(8.7,4.4,'rust')):barrel(x,y,m)
-    pod(7.4,-5.9,8,0,'red');pod(7.3,-5.9,2,.8,'ochre',(1.1,.75,.65));cyl(-8.4,5.6);cyl(-8.0,5.8,1.3,'teal');coral(-8.7,-4.6,7);coral(8.8,-5.4,6);kelp(-3,5.4,4.9,7,1.7);kelp(5,-5.5,4.7,7,1.5)
-    # bestiary plinths
-    for i,x in enumerate((-6.4,-4.6,4.6,6.4)):rlathe([(0,0),(.42,0),(.42,.1),(.3,.2),(.28,.75),(.4,.85),(.4,.92),(0,.94)],'metal',Tr(x,5.9,0),28,.04);marks.setdefault('plinth',[]).append([x,.94,-5.9])
+    pod(7.4,-5.9,8,0,'red');pod(7.3,-5.9,2,.8,'ochre',(1.1,.75,.65));cyl(-8.6,-4.4);cyl(-8.3,-4.9,1.3,'teal');coral(-7.7,-5.8,7);kelp(5,-5.5,4.7,7,1.5)
+    for i,x in enumerate((-6.6,-4.9,4.9,6.6)):rlathe([(0,0),(.42,0),(.42,.1),(.3,.2),(.28,.75),(.4,.85),(.4,.92),(0,.94)],'metal',Tr(x,5.9,0),28,.04);marks.setdefault('plinth',[]).append([x,.94,-5.9])
     # staff room
     cage((16.2,1,3.0),AMB,55);cage((19.6,-1,3.0),WH,45);console(17.4,4.5,180,3.0,'eAmber')
     rbox((2.4,.95,.42),'cloth',Tr(20.9,2.6,.24,90),.13,4);rbox((2.4,.3,.75),'cloth',Tr(21.45,2.6,.6,90),.13,4)
     for q in(-1.2,1.2):rbox((.3,.95,.6),'cloth',Tr(20.95,2.6+q,.34,90),.13,4)
     rlathe([(0,0),(.3,0),(.06,.1),(.05,.4),(.5,.42),(.52,.46),(0,.47)],'brass',Tr(19.4,2.6,0),24,.02)
     for y in(-2.6,-1.7):rbox((.75,.8,2.2),'dark',Tr(21.4,y,1.1),.06);[lathe([(.025,0),(0,.015)],rnd.choice(['eRed','eGreen','eAmber']),Tr(21.01,y-.28+.14*k,1.9-.17*j)@Ry(-90),8) for k in range(5) for j in range(8)]
-    porthole(17.5,-3.38,1.8,90,.7,45);barrel(14,-2.6,'red');marks['staff']=[17.5,1.55,-4.05];marks['door']=[11.3,0,-1];marks['scan']=[9.86,1.25,1.15]
-    marks['spawn']=[[0,.2,1.2]];sign(9.9,1,3.45,-90,'STAFF ONLY',.8);sign(0,6.82,4.35,0,'DIVE BELL',.9) if 0 else None
-    LS=(1024,1024)
+    porthole(17.5,-3.38,1.8,90,.7,45);barrel(14,-2.6,'red');marks['staff']=[17.5,1.55,-4.05];marks['door']=[11.3,0,-1];marks['scan']=[9.86,1.05,1.15]
+    marks['spawn']=[[0,.2,3.2]];sign(9.9,1,3.45,-90,'STAFF ONLY',.8);LS=(2048,1536)
+def captainchair(x,y,a):
+    T=Tr(x,y,0,a);W=lambda p:(T@Vector(p))[:]
+    rlathe([(0,.44),(.3,.44),(.325,.47),(.315,.5),(.2,.505),(0,.49)],'wood',T,24,.012);rlathe([(0,.5),(.24,.5),(.25,.525),(.2,.545),(0,.55)],'cloth',T,24,.01)
+    for q in(.6,2.54,3.74,5.68):c,s_=math.cos(q),math.sin(q);tube([W((c*.2,s_*.2,.45)),W((c*.23,s_*.23,.32)),W((c*.25,s_*.25,.2)),W((c*.29,s_*.29,0))],[.026,.034,.022,.02],'wood',8)
+    ring=[(.33*math.sin(q),-.33*math.cos(q)*.92,.93-.18*(abs(q)/2.0)**2) for q in[i*.2 for i in range(-9,10)]];tube([W(p) for p in ring],[.03]*len(ring),'wood',9)
+    for i in range(1,18,2):p=ring[i];tube([W((p[0]*.82,p[1]*.82,.5)),W((p[0]*.95,p[1]*.95,.7)),W(p)],[.014,.019,.013],'brass' if i%4==1 else 'wood',7)
+if Z=='table':
+    # Captain's mess: panelled round room, one lamp, one table
+    room(0,0,6.2,6.2,4.7,1.7,kind='c',n=64,wain=2.0);rc=2.15
+    rlathe([(0,0),(1.0,0),(1.05,.08),(.55,.2),(.42,.36),(.5,.62),(.9,.72),(rc-.12,.735),(rc+.05,.75),(rc+.09,.8),(rc+.05,.85),(rc-.08,.862),(rc-.17,.845),(rc-.19,.815)],'wood',Tr(0,0,0),72,.03);lathe([(rc-.185,.818),(1.2,.82),(0,.82)],'felt',Tr(0,0,0),72)
+    # brass compass rose, flush in the felt
+    for k in range(8):
+        a=k*math.pi/4;L=1.35 if k%2==0 else .85;w=.13;c,s_=math.cos(a),math.sin(a);V=[(0,0,.8235),(c*.3-s_*w,s_*.3+c*w,.8235),(c*L,s_*L,.8235),(c*.3+s_*w,s_*.3-c*w,.8235)];add(V,[(0,3,2),(0,2,1)],'brass')
+    for r in(.46,1.45):tube([(r*math.cos(q),r*math.sin(q),.822) for q in[i*math.pi/36 for i in range(72)]],.007,'brass',5,closed=True)
+    for k in range(20):a=(k+.5)*math.pi/10;lathe([(.024,0),(.02,.014),(0,.018)],'brass',Tr((rc-.02)*math.cos(a),(rc-.02)*math.sin(a),.853),10)
+    for k in range(8):a=k*math.pi/4+math.pi/8;captainchair(2.78*math.cos(a),2.78*math.sin(a),math.degrees(a)+90);marks.setdefault('seats',[]).append([round(2.72*math.cos(a),3),.55,round(-2.72*math.sin(a),3)])
+    # lamp
+    rlathe([(.05,3.05),(.12,3.02),(.2,2.9),(.62,2.62),(.66,2.58),(.6,2.6),(.17,2.86),(.05,2.9)],'brass',Tr(0,0,0),40,.02);lathe([(.0,2.55),(.09,2.58),(.13,2.68),(.09,2.8),(0,2.84)],'eWhite',Tr(0,0,0),20);tube([(0,0,3.0),(0,0,4.7)],.025,'dark',8);lamp((0,0,2.42),WH,150,.16)
+    for k in range(6):a=k*math.pi/3;lamp((4.9*math.cos(a),4.9*math.sin(a),3.2),AMB if k%2 else (1,.3,.16),20,.4)
+    for k in range(12):a=k*math.pi/6;tube([(6.12*math.cos(a),6.12*math.sin(a),0),(6.12*math.cos(a),6.12*math.sin(a),3.0),(5.6*math.cos(a),5.6*math.sin(a),4.0),(4.4*math.cos(a),4.4*math.sin(a),4.62)],[.13,.13,.12,.11],'wood',9)
+    tube([(6.08*math.cos(q),6.08*math.sin(q),2.03) for q in[i*math.pi/32 for i in range(64)]],.075,'wood',8,closed=True)
+    for a in(0,math.pi*2/3,math.pi*4/3):porthole(6.05*math.cos(a+.26),6.05*math.sin(a+.26),2.75,math.degrees(a+.26)+180,.5,26)
+    for a,m in((.9,'ochre'),(1.05,'red'),(3.3,'teal'),(5.0,'rust')):barrel(5.5*math.cos(a),5.5*math.sin(a),m)
+    for a in(1.85,3.95):  # bottle shelves
+        T=Tr(5.55*math.cos(a),5.55*math.sin(a),0,math.degrees(a)+90);rbox((1.9,.5,1.0),'wood',T@Matrix.Translation((0,0,.5)),.04);rbox((1.7,.3,.06),'wood',T@Matrix.Translation((0,-.12,1.5)),.02)
+        for z in(1.0,1.53):
+            for i in range(7):h=rnd.uniform(.8,1.15);rlathe([(0,0),(.045,0),(.047,.02),(.047,.15*h),(.018,.21*h),(.016,.28*h),(0,.28*h)],rnd.choice(['kelp','red','ochre','teal']),T@Matrix.Translation((-.7+i*.23+rnd.uniform(-.04,.04),-.1,z)),10,.012)
+    for i in range(26):a=rnd.random()*6.28;d=rnd.uniform(4.6,5.9);drift(d*math.cos(a),d*math.sin(a),rnd.uniform(.3,.8),rnd.uniform(.06,.16))
+    marks['tree']=[[5.0*math.cos(2.62),-5.0*math.sin(2.62),2.7,0],[5.0*math.cos(5.76),-5.0*math.sin(5.76),2.4,0]];marks['spawn']=[[4.0,.2,0]];marks['mon']=[];marks['sockets']=[];LS=(1536,2048)
+    for v,f,mi in air:mi[:]=[MN.index('wood') if MN[q] in('tile','floor') else q for q in mi]
 if Z=='arena':
     room(0,0,16,16,11,5,kind='c',n=64);room(0,19,9,8,4.2,1.3,2);room(0,-19,9,8,4.2,1.3,2);hall((0,14),(0,17),4.4,3.6);hall((0,-14),(0,-17),4.4,3.6)
     for t in(.785,2.356,3.927,5.498):

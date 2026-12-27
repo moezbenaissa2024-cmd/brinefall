@@ -63,3 +63,14 @@ save('metal',c,-ch*.25+fine*.015+mid*.03,np.clip(.38+ch*.4+grime*.2,.1,1),5)
 # rust pipe
 c=mix(H('#4a2313'),H('#a85a2a'),np.clip(.45+mid*.25+big*.15+fine*.1,0,1));c=mix(c,H('#2f6f63'),ss(.9,1.6,noise(4,70,1.3))*.8)
 save('rust',c,mid*.12+fine*.05,np.clip(.7+mid*.08,.1,1),5)
+# varnished ship planks
+pw=6;pi=np.floor(X*pw).astype(int);fx_=(X*pw)%1;off=rs.rand(pw)[pi];pj=np.floor((Y*2+off)%2).astype(int);fy_=((Y*2+off)%1);rv=rs.rand(64)[pi*3+pj];gap=np.minimum(np.minimum(fx_,1-fx_)/pw,np.minimum(fy_,1-fy_)/2);gs=ss(.0012,.005,gap)
+grain=noise(3,340,.75,ax=14,ay=1);ring=np.sin((X*90+big*2.2+mid*.6+rv*40))*.5
+t=np.clip(.45+grain*.16+ring*.16+(rv-.5)*.5,0,1);c=mix(H('#2c170b'),H('#8a5427'),t);c=mix(c,H('#1a0f08'),grime*.45);c*=(.25+.75*gs)[...,None]
+save('wood',c,gs*.5+grain*.035+ring*.02,np.clip(.34+grime*.35+(1-gs)*.4-grain*.03,.12,1),5)
+# worn billiard felt
+fz=noise(120,500,.05);wr=ss(.6,1.9,noise(1,18,1.5));c=mix(H('#0c4a44'),H('#17726a'),np.clip(.5+fz*.13+mid*.06,0,1));c=mix(c,H('#4d8a7e'),wr*.35);c=mix(c,H('#1a2a20'),ss(1.2,2.,noise(2,30,1.5))*.5)
+save('felt',c,fz*.02+mid*.012,np.clip(.93+fz*.02,.1,1),4)
+# packed snow with sparkle grit
+c=mix(H('#b9cbd6'),H('#f4f8fa'),np.clip(.6+mid*.14+noise(60,400,.3)*.1,0,1))
+save('snow',c,mid*.06+noise(40,400,.4)*.035,np.clip(.75-ss(1.8,2.4,noise(100,500,0))*.5,.1,1),5)

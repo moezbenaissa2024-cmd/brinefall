@@ -1,6 +1,6 @@
 // Apes (bots, remote players) and monsters: procedural animation + AI.
-import { THREE, V3, Rig, rand, pick, clamp, damp, snd, los, ray, findPath, gridLos, randomSpot, pushOut } from './engine.js';
-const UP = V3(0, 1, 0), t1 = V3(), t2 = V3(), t3 = V3(), qa = new THREE.Quaternion(), M4 = new THREE.Matrix4();
+import { THREE, V3, Rig, rand, pick, clamp, damp, snd, los, ray, findPath, gridLos, randomSpot, pushOut, charMat } from './engine.js';
+const UP = V3(0, 1, 0), t1 = V3(), t2 = V3(), t3 = V3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler(), M4 = new THREE.Matrix4();
 const ang = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const COLORS = { RUST: 0xc4541d, KELP: 0x3f8f4f, INK: 0x3a4a8c, CORAL: 0xd8566f, BONE: 0xd8cdb2, SOOT: 0x3b3b40, GOLD: 0xd9a02e, TIDE: 0x2fa3b0, VIOLET: 0x7a4bb0, BLOOD: 0x9c1f22 };
 class Walker { // shared path following
@@ -19,29 +19,38 @@ class Walker { // shared path following
 export const APE = 1.35;
 export class Ape extends Walker {
   constructor(z, name, color) {
-    super(z); this.rig = new Rig('ape', APE); this.root = this.rig.root; this.name = name; this.setColor(color); this.hp = 100; this.alive = true; this.ph = rand(6); this.head = V3(); this.look = 0; this.hL = V3(); this.hR = V3(); this.aim = null; this.punch = 0; this.think = 0; this.goal = null; this.jy = 0; this.vy = 0;
+    super(z); this.rig = new Rig('ape', APE); this.root = this.rig.root; this.name = name; this.setColor(color); this.hp = 100; this.alive = true; this.ph = rand(6); this.head = V3(); this.look = 0; this.hL = V3(); this.hR = V3(); this.aim = null; this.punch = 0; this.think = 0; this.goal = null; this.off = rand(60); this.form = 'ape'; this.inn = true;
   }
   setColor(c) { this.color = new THREE.Color(c); this.rig.u.uTint.value.copy(this.color); }
   infect(v) { this.infected = v; if (v) { this.rig.u.uTint.value.set(0x5dff6a); this.rig.u.uGlow.value = 3; } else { this.rig.u.uTint.value.copy(this.color); this.rig.u.uGlow.value = 1; } }
-  anim(dt) { // knuckle gallop: arms carry the body, legs tuck
-    const r = this.rig, b = r.b, sp = Math.hypot(this.vel.x, this.vel.z), run = clamp(sp / 4.5, 0, 1), air = this.jy > .02;
-    this.ph += dt * (1.5 + sp * 2.1); const s = Math.sin(this.ph), br = Math.sin(performance.now() / 600 + this.look);
-    this.root.position.set(this.pos.x, this.pos.y + this.jy, this.pos.z); this.root.rotation.y = this.yaw;
-    const bob = run * (.05 + .06 * Math.abs(Math.sin(this.ph))); b.root.position.y = .42 + bob; b.root.rotation.set(.1 + run * .5 + s * .1 * run, 0, s * .05 * run); b.chest.rotation.set(.05 + br * .015 + run * .12, 0, 0); b.head.rotation.set(-run * .55 - .08, this.lookY || 0, 0); b.jaw.rotation.x = this.yell > 0 ? .5 : .03 + .02 * br; if (this.yell > 0) this.yell -= dt;
-    for (const [S, k] of [['L', 1], ['R', -1]]) {
-      const p = this.ph + (k > 0 ? 0 : 1.15), st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * run; const h = S === 'L' ? this.hL : this.hR;
-      t1.set(k * (.3 + .05 * run), .06 + lift * .28 + (1 - run) * .0, .16 + st * .34 * run); if (air) t1.set(k * .45, .75, .15);
-      if (this.aim && S === 'R') { t1.copy(this.aim).sub(this.root.position).applyAxisAngle(UP, -this.yaw).divideScalar(APE); t2.set(-.12, .68, .05); t1.sub(t2).normalize().multiplyScalar(.48).add(t2); }
-      if (this.punch > 0 && S === 'R') t1.set(-.08, .74, .62 * Math.sin(this.punch / .3 * 3.14) + .1);
-      if (this.hands) { t1.copy(this.hands[S]).sub(this.root.position).applyAxisAngle(UP, -this.yaw).divideScalar(APE); }
-      h.lerp(t1, 1 - Math.exp(-22 * dt)); const q = r.ik('uarm' + S, 'larm' + S, 'hand' + S, h, t3.set(k * .8, .25, -.9));
-      const pit = this.aim && S === 'R' ? 0 : .5; b['hand' + S].quaternion.copy(q).invert().multiply(qa.setFromEuler(new THREE.Euler(0, k * -1.35, 0)).multiply(new THREE.Quaternion().setFromAxisAngle(t3.set(0, 0, 1), k * -pit * .4)));
-      b['leg' + S].rotation.set(-.15 - run * .75 + Math.sin(this.ph + (k > 0 ? .5 : 0)) * .45 * run + (air ? .5 : 0), 0, k * .05);
-    }
-    if (this.punch > 0) this.punch -= dt; this.head.set(0, .87, .08).multiplyScalar(APE).applyAxisAngle(UP, this.yaw).add(this.root.position); this.head.y += bob; this.rig.light(dt, this.zone);
-    if (run > .3) { const c = Math.floor(this.ph / 3.1416); if (c !== this.sc) { this.sc = c; snd.tap(this.pos, .7); } }
+  setForm(f) { if (f === this.form) return; this.form = f; if (this.mon) { this.mon.root.removeFromParent(); this.mon = null; } if (f === 'cracker') { this.mon = new Monster(this.zone, 'cracker', this.pos); this.root.parent?.add(this.mon.root); } }
+  blood(v, p) { this.rig.u.uBlood.value = Math.min(1, v); if (p) this.rig.u.uSoak.value.set(...p); }
+  behead(gore) { // no head left: stump, then a fountain
+    if (this.stump) return; const g = gore.pieces[4], m = this.stump = new THREE.Mesh(g[0], charMat(g[1])), u = m.material.userData.u, v = this.rig.u; for (const k of ['uPA', 'uPC', 'uPD']) u[k] = v[k]; m.position.copy(this.rig.rest.head).sub(this.rig.rest.chest); this.rig.b.chest.add(m); this.rig.b.head.scale.setScalar(.001); this.slump = .001; this.blood(.8, [0, .46, .05]);
   }
-  chestPos(o = V3()) { return o.set(this.pos.x, this.pos.y + this.jy + .75, this.pos.z); }
+  regrow() { if (this.stump) { this.stump.removeFromParent(); this.stump.material.dispose(); this.stump = null; } this.rig.b.head.scale.setScalar(1); this.slump = 0; this.blood(0); }
+  anim(dt) { // no legs: two long arms carry the body
+    const r = this.rig, b = r.b, sp = Math.hypot(this.vel.x, this.vel.z), run = clamp(sp / 4.5, 0, 1), W = this.pose, sit = this.seat;
+    if (this.mon) { const m = this.mon; m.zone = this.zone; m.pos.set(this.pos.x, 0, this.pos.z); m.vel.copy(this.vel); m.yaw = this.yaw; m.tgt = null; m.state = this.speedy ? 'chase' : 'roam'; m.hands = W && !W.free ? W : null; m.t += dt; m.anim(dt); this.root.visible = false; this.head.set(this.pos.x, 1.95, this.pos.z); return; }
+    this.ph += dt * (1.5 + sp * 1.75); const s = Math.sin(this.ph), T = performance.now() / 1000 + this.off, br = Math.sin(T * 1.7);
+    let y = this.pos.y, bob = run * (.05 + .1 * Math.abs(s)); if (W) { y = W.H.y - .845; bob = 0; } if (sit) { y = sit.y - .05; bob = 0; }
+    this.root.position.set(this.pos.x, y, this.pos.z); this.root.rotation.y = this.yaw; b.root.position.y = b.root.userData.r.y + bob;
+    const lean = W || sit ? 0 : run * .42, sl = this.slump ? (this.slump = Math.min(1, this.slump + dt * 1.6), this.slump * this.slump) : 0; b.root.rotation.set(lean + s * .07 * run + sl * .5, 0, Math.cos(this.ph) * .08 * run); b.chest.rotation.set(br * .02 + lean * .3 + sl * .55, sit && this.lookY ? this.lookY * .3 : 0, sl * .2);
+    let hy = this.lookY || 0, hp = -lean * 1.2 + Math.sin(T * .7) * .05; if (W) { hy = clamp(ang(W.y - this.yaw), -1.3, 1.3); hp = -W.p; } this.hy = damp(this.hy || 0, hy, 12, dt); b.head.rotation.set(hp, this.hy, W ? 0 : Math.sin(T * .5) * .04, 'YXZ'); b.jaw.rotation.x = damp(b.jaw.rotation.x, this.yell > 0 ? .55 : .03 + .02 * br, 18, dt); if (this.yell > 0) this.yell -= dt;
+    for (const [S, k] of [['L', 1], ['R', -1]]) {
+      const p = this.ph + (k > 0 ? 0 : 1.25), st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * run, h = S === 'L' ? this.hL : this.hR; let hq = null;
+      t1.set(k * (.27 + .05 * run), .035 + lift * .24, .1 + st * .3 * run); let flat = 1; if (sit) { t1.set(k * .2 + Math.sin(T * .6 + k) * .015, .3, .36 + Math.sin(T * .43 + k) * .02); if (this.fear) { t1.set(k * .16, .48 + .01 * Math.sin(T * 23), .28); flat = -.5; } }
+      if (this.aim && S === 'R' && (!W || W.free)) { t1.copy(this.aim).sub(this.root.position).applyAxisAngle(UP, -this.yaw).divideScalar(APE); t2.set(-.1, .43, .02); t1.sub(t2).normalize(); t3.copy(t1); hq = qb.setFromUnitVectors(t2.set(-1, 0, 0), t3); hq.multiply(qa.setFromAxisAngle(t2.set(1, 0, 0), 1.4)); t1.multiplyScalar(.44).add(t2.set(-.1, .43, .02)); }
+      if (this.punch > 0 && S === 'R') t1.set(-.08, .44, .5 * Math.sin(this.punch / .3 * 3.14) + .1);
+      if (sl) t1.set(k * .22, .3 * (1 - sl) + .29 * sl, .4);
+      if (W && !W.free) { t1.copy(W[S]).sub(this.root.position).applyAxisAngle(UP, -this.yaw).divideScalar(APE); if (W['q' + S]) hq = qb.setFromAxisAngle(UP, -this.yaw).multiply(W['q' + S]).multiply(qa.setFromAxisAngle(UP, k * -1.5708)); }
+      h.lerp(t1, 1 - Math.exp(-(W && !W.free ? 40 : 22) * dt)); const q = r.ik('uarm' + S, 'larm' + S, 'hand' + S, h, t3.set(k * .9, .12, -.75));
+      hq ??= qb.setFromEuler(eu.set((flat < 0 ? -1.1 : lift * .7) * 1, k * -1.35, 0, 'YXZ')); b['hand' + S].quaternion.copy(q).invert().multiply(hq);
+    }
+    if (this.punch > 0) this.punch -= dt; if (W) this.head.copy(W.H); else this.head.set(0, .63, .06).applyAxisAngle(t1.set(1, 0, 0), lean * .8).multiplyScalar(APE).applyAxisAngle(UP, this.yaw).add(this.root.position).setY(y + (.63 * APE) + bob * APE - lean * .1); r.light(dt, this.zone);
+    if (run > .3 && this.pos.y < .3) { const c = Math.floor(this.ph / 3.1416); if (c !== this.sc) { this.sc = c; snd.tap(this.pos, .7); } }
+  }
+  chestPos(o = V3()) { return o.copy(this.head).setY(this.head.y - (this.mon ? .7 : .42)); }
 }
 
 /* ---------- monsters ---------- */
@@ -51,7 +60,8 @@ export const KINDS = {
   dredger: { title: 'DREDGER', walk: 1.5, run: 4.5, reach: 2.0, h: 1.6, sight: 15, legs: ['L', 'R'], stride: .65, voice: .55, w: 1.7, hint: 'Charges in a line. Sidestep.' },
   ribbon: { title: 'RIBBON', walk: 2.4, run: 5.6, reach: 1.3, h: .6, sight: 13, voice: 1.3, w: .3, hint: 'Low and fast. Climb.' },
   weeper: { title: 'WEEPER', walk: 1.4, run: 3.7, reach: 1.4, h: 1.6, sight: 20, voice: 2.2, w: 0, hint: 'Her scream wakes the rest.' },
-  skitter: { title: 'SKITTER', walk: 2.2, run: 5.4, reach: 1.3, h: .7, sight: 12, legs: [0, 1, 2, 3], stride: .4, voice: 2, w: .1, hint: 'Hunts in pairs.' }
+  skitter: { title: 'SKITTER', walk: 2.2, run: 5.4, reach: 1.3, h: .7, sight: 12, legs: [0, 1, 2, 3], stride: .4, voice: 2, w: .1, hint: 'Hunts in pairs.' },
+  cracker: { title: 'CRACKJAW', walk: 1.5, run: 5.5, reach: 1.9, h: 1.95, sight: 18, legs: ['L', 'R'], stride: .85, voice: .7, w: 1.3, hint: 'His spring runs down. Move when he winds.' }
 };
 export class Monster extends Walker {
   constructor(z, kind, p) {
@@ -80,12 +90,13 @@ export class Monster extends Walker {
     if (this.state === 'chase') {
       sp = k.run; goal = this.tgt && this.lost < 1.2 ? this.tgt.pos : this.last;
       if (this.kind === 'dredger') { this.dash -= dt; if (this.dash < -4 && bd < 10 && bd > 3) { this.dash = 1.1; snd.roar(this.eye, .5, .7); } if (this.dash > 0) sp = 9; }
+      if (this.kind === 'cracker') { this.spring = (this.spring ?? 7) - dt; if (this.spring < 0) { sp = 0; if (!this.wind) { this.wind = 1; snd.play('spin', this.eye, { v: 1.4, rate: .7, ref: 3 }); } if (this.spring < -1.7) { this.spring = 7; this.wind = 0; snd.play('servo', this.eye, { v: 1, ref: 3 }); } } }
       if (this.kind === 'ribbon') sp *= .75 + .5 * Math.max(0, Math.sin(this.t * 2.2)) + .1;
       if (best && bd < k.reach && this.cool < 0 && Math.abs(best.head.y - k.h) < 1.9) { this.att = .85; this.victim = best; this.cool = 1.6; snd.roar(this.eye, k.voice * 1.2, .8); }
     } else if (this.state === 'search') { sp = k.walk * 1.7; goal = this.goal; if ((this.sT -= dt) < 0) { this.state = 'roam'; this.goal = null; } else if (Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z) < 1) this.goal = randomSpot(this.zone); }
     else { if (!this.goal || Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) < 1 || (this.gt -= dt) < 0) { this.gt = 22; const near = Math.random() < .45 && G.targets.length ? pick(G.targets) : null; this.goal = near ? randomSpot(this.zone, near.pos, 0) : randomSpot(this.zone, this.pos, 8); if (near) for (let i = 0; i < 12; i++) { const s = randomSpot(this.zone); if (s.distanceTo(near.pos) < this.goal.distanceTo(near.pos) && s.distanceTo(near.pos) > 6) this.goal = s; } } goal = this.goal; }
     this.goto(goal, dt, sp * this.speedK, 5);
-    if ((this.voiceT -= dt) < 0) { this.voiceT = rand(6, 14); snd.tone(this.eye, { v: .5, t: rand(.6, 1.4), f: 110 * k.voice, f2: 60 * k.voice, type: 'sawtooth', wob: 14, wf: 18, a: .15, rev: .9, lp: 700 }); }
+    if ((this.voiceT -= dt) < 0) { this.voiceT = rand(6, 14); this.kind === 'cracker' ? snd.play('servo', this.eye, { v: .8, ref: 3 }) : snd.moan(this.eye, k.voice); }
   }
   anim(dt) {
     const r = this.rig, b = r.b, k = this.k, sp = Math.hypot(this.vel.x, this.vel.z), T = this.t += 0; const run = clamp(sp / k.run, 0, 1), ch = this.state === 'chase', A = this.att > 0 ? Math.sin(clamp(1 - this.att / .85, 0, 1) * 3.14) : 0; this.sway += dt * (1 + run * 3);
@@ -99,10 +110,10 @@ export class Monster extends Walker {
     const legsMoving = this.feet.some(f => f.t < 1), lead = Math.min(.32, .5 / (sp + .6)); let low = 0;
     if (this.kind === 'skitter') { b.root.position.y = .62 + .04 * Math.sin(T * 7) * run + .02 * w - (ch ? .06 : 0) + A * .25; b.root.rotation.set(-A * .5, 0, Math.sin(T * 9) * .05 * run); b.head.rotation.set(-.1 + A * .3, look, 0); b.jaw.rotation.x = this.jaw; }
     else {
-      const hun = { lantern: .16, hush: .12, dredger: .12 }[this.kind]; const y = r.rest.root.y; b.root.position.y = y - .05 - run * .09 + .035 * Math.sin(this.sway * 4) * run; b.root.rotation.set(hun * .5 + run * .22, 0, Math.sin(this.sway * 2) * .05 * (.3 + run)); b.chest.rotation.set(hun + run * .2 + A * .3 + w * .02, Math.sin(this.sway * 2) * .16 * (.2 + run) + look * .25, 0);
+      const hun = { lantern: .16, hush: .12, dredger: .12, cracker: .03 }[this.kind]; const y = r.rest.root.y; b.root.position.y = y - .05 - run * .09 + .035 * Math.sin(this.sway * 4) * run; b.root.rotation.set(hun * .5 + run * .22, 0, Math.sin(this.sway * 2) * .05 * (.3 + run)); b.chest.rotation.set(hun + run * .2 + A * .3 + w * .02, Math.sin(this.sway * 2) * .16 * (.2 + run) + look * .25, 0);
       b.head.rotation.set(-hun * 1.2 - run * .35 - A * .15 + (this.kind === 'hush' && Math.sin(T * .9) > .86 ? Math.sin(T * 60) * .12 : 0), look * .7, this.kind === 'hush' ? Math.sin(T * .5) * .35 : 0); b.jaw.rotation.x = this.jaw;
       for (const [S, s] of [['L', 1], ['R', -1]]) {
-        const h = r.rest['hand' + S], g = Math.sin(this.sway * 2 + (s > 0 ? 0 : 3.14)); t1.set(h.x, h.y - .02 + run * .12, h.z + g * .3 * (.25 + run)); if (ch) t1.set(h.x * (this.kind === 'hush' ? .55 : .8), k.h * (this.kind === 'hush' ? .66 : .56) + .1 * Math.sin(T * 5 + s), k.reach * .5 + g * .15); if (A) { t2.set(s * .22, k.h * .62, 1.25 * k.reach * .72); t1.lerp(t2, A); } if (this.state === 'feed') t1.set(s * .16, .55 + .12 * Math.sin(T * 9 + s * 1.5), .75);
+        const h = r.rest['hand' + S], g = Math.sin(this.sway * 2 + (s > 0 ? 0 : 3.14)); t1.set(h.x, h.y - .02 + run * .12, h.z + g * .3 * (.25 + run)); if (ch) t1.set(h.x * (this.kind === 'hush' ? .55 : .8), k.h * (this.kind === 'hush' ? .66 : .56) + .1 * Math.sin(T * 5 + s), k.reach * .5 + g * .15); if (A) { t2.set(s * .22, k.h * .62, 1.25 * k.reach * .72); t1.lerp(t2, A); } if (this.hands) t1.copy(this.hands[S]).sub(this.root.position).applyAxisAngle(UP, -this.yaw); if (this.state === 'feed') t1.set(s * .16, .55 + .12 * Math.sin(T * 9 + s * 1.5), .75);
         (this['h' + S] ??= t1.clone()).lerp(t1, 1 - Math.exp(-10 * dt)); r.ik('uarm' + S, 'larm' + S, 'hand' + S, this['h' + S], ch ? t3.set(s * .55, -.7, -.45) : t3.set(s * .5, 0, -1)); if (b['claw' + S]) b['claw' + S].rotation.set(-.12 - .22 * Math.max(0, Math.sin(T * (ch ? 8 : 1.3))) - A * .3, 0, 0);
       }
       if (this.state === 'feed') { b.root.position.y -= .35; b.chest.rotation.x += .7; }

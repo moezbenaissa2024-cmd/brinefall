@@ -98,6 +98,8 @@ def disp(MT,mw,x,y,z):
             wx=x+.02*vn(x*12,y*12,z*10);wy=y+.02*vn(x*12+9,y*12,z*10)
             v=ridge(wx*f,wy*f,z*f*.12,3)*.7+ridge(wx*f*2.9,wy*f*2.9,z*f*.3,2)*.5
         elif t==3:v=max(0.,.62-cell(x*f,y*f,z*f))*1.6+fbm(x*f*3,y*f*3,z*f*3,2)*.3
+        elif t==7: # short plush felt: soft clumps with fine fibres
+            wx=x+.004*vn(x*60,y*60,z*60);wy=y+.004*vn(x*60+9,y*60,z*60);v=fbm(x*f*.22,y*f*.22,z*f*.22,2)*.16+ridge(wx*f,wy*f*.7,z*f,3)*.55+vn(x*f*3.1,y*f*3.1,z*f*3.1)*.3
         elif t==4:v=ridge(x*f+fbm(x*6,y*6,z*6,2)*2,y*f*.3,z*f,3)+fbm(x*f*3,y*f*3,z*f*3,2)*.3
         else:v=fbm(x*f,y*f,z*f,4)
         s+=mw[j]*M[1]*v
@@ -244,7 +246,8 @@ class Model:
             r=max(p[7],p[8]) if p[0]==0 else (p[7]+p[8] if p[0]==2 else max(p[13:16]))
             for q in pts:lo=np.minimum(lo,q-r);hi=np.maximum(hi,q+r)
         lo-=.06;hi+=.06;n=np.ceil((hi-lo)/voxel).astype(int)
-        G=grid(PS,MT,lo,voxel,*n)
+        MG=MT.copy();MG[MT[:,0]==7,1]=0  # felt is texture-only, meshing it would alias into lumps
+        G=grid(PS,MG,lo,voxel,*n)
         V,F,_,_=measure.marching_cubes(G,0,spacing=(voxel,)*3);V=V+lo
         F=F[:,::-1] if np.einsum('ij,ij->i',V[F[:,0]],np.cross(V[F[:,1]],V[F[:,2]])).sum()<0 else F
         bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -339,6 +342,8 @@ class Model:
         ca=bpy.data.cameras.new('c');co=bpy.data.objects.new('c',ca);sc.collection.objects.link(co);sc.camera=co;ca.lens=60
         sc.render.engine='CYCLES';sc.cycles.samples=24;sc.cycles.use_denoising=True;sc.render.resolution_x=sc.render.resolution_y=560;sc.view_settings.view_transform='Standard'
         ims=[]
+        if os.environ.get('ZM'):
+            z=[float(v) for v in os.environ['ZM'].split(',')];ce=np.array(z[:3]);R=z[3]
         for i,a in enumerate((25,-50)):
             a=math.radians(a);p=Vector(ce)+Vector((math.sin(a),.12,math.cos(a)))*R*3.6;co.location=p
             f=(Vector(ce)-p).normalized();rt=f.cross(Vector((0,1,0))).normalized();u=rt.cross(f)
