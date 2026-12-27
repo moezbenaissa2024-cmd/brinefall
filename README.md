@@ -11,7 +11,7 @@ Walk into a gate in the big hall, or use the computer.
 - **Night Dive**: find 5 power cells and get out alive
 - **Outbreak**: one ape is infected, touch spreads it
 - **PvP**: harpoons and fists, first to 15
-- **Russian Roulette**: sit at the table and play one of three games
+- **Russian Roulette**: sit at the table, point at a card to pick one of three games, and pick again after every round
   - *Classic*: one revolver, some blanks, last ape alive wins
   - *Hot Potato*: throw it at somebody before the fuse runs out
   - *Breaking Point*: one ape is secretly the killer. The lights go out and the killer may strike, then everyone points at a suspect, and the ape with the most votes is shot
