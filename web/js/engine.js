@@ -57,6 +57,7 @@ function worldMat(n, lm) {
   if (n === 'rust') m.metalness = .2; if (n === 'felt') m.envMapIntensity = .15; if (n === 'snow') { m.color.setScalar(.62); m.normalScale.setScalar(1.8); m.envMapIntensity = .3; } if (n === 'wood') m.normalScale.setScalar(.6);
   if (n === 'brass') { use('metal'); m.color.set(0xd9973f); m.metalness = .8; m.roughness = .8; }
   if (n === 'dark') { use('steel'); m.color.set(0x7d7f80); m.metalness = .5; }
+  if (n === 'beige') { m.color.set(0x857a5e); m.roughness = .52; m.envMapIntensity = .6; }
   if (n === 'cloth') { m.color.set(0x7a3b26); m.roughness = .95; m.normalMap = T.wall.m; }
   if (n === 'coral') { m.color.set(0xd4566a); m.normalMap = T.rust.m; m.map = T.wall.c; m.roughness = .5; }
   if (n === 'kelp') { m.color.set(0x3f8a4a); m.side = THREE.DoubleSide; m.roughness = .35; }
@@ -100,7 +101,8 @@ export function finishZone(z) { // add the dressing's simple solids to the colli
 }
 
 /* ---------- creatures ---------- */
-export const probeUniforms = () => ({ uPA: { value: new THREE.Color(.1, .1, .1) }, uPC: { value: new THREE.Color(0, 0, 0) }, uPD: { value: V3(0, 1, 0) }, uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 1 }, uXray: { value: 0 }, uRim: { value: 1 }, uBlood: { value: 0 }, uSoak: { value: V3(0, 9, 0) } });
+export const sonT = { value: 0 }; // shared clock of the killer's sonar sight
+export const probeUniforms = () => ({ uPA: { value: new THREE.Color(.1, .1, .1) }, uPC: { value: new THREE.Color(0, 0, 0) }, uPD: { value: V3(0, 1, 0) }, uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 1 }, uXray: { value: 0 }, uSon: { value: 0 }, uTi: sonT, uRim: { value: 1 }, uBlood: { value: 0 }, uSoak: { value: V3(0, 9, 0) } });
 export function charMat(d) {
   const m = new THREE.MeshStandardMaterial({ map: d.c, normalMap: d.n, roughnessMap: d.m, envMap: look.env, envMapIntensity: 1, metalness: 0 });
   const u = m.userData.u = probeUniforms();
@@ -108,7 +110,7 @@ export function charMat(d) {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOb = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform vec3 uPA,uPC,uPD,uTint; uniform float uGlow,uXray,uRim,uBlood; uniform vec3 uSoak; varying vec3 vOb; vec3 mk; float bl;
+      uniform vec3 uPA,uPC,uPD,uTint; uniform float uGlow,uSon,uTi,uXray,uRim,uBlood; uniform vec3 uSoak; varying vec3 vOb; vec3 mk; float bl;
       float bh(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
       float bn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+1.),f.x),f.y),f.z);}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -122,8 +124,8 @@ export function charMat(d) {
       irradiance += uPA*(.65+.35*wN.y) + uPC*pow(.5+.5*dot(wN,uPD),2.)*1.7;
       vec3 envR = getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);
       float pl = dot(uPA+uPC, vec3(.35,.45,.2)); radiance += envR*clamp(pl*.8,0.,1.7);
-      float fr = pow(1.-saturate(dot(geometryNormal,geometryViewDir)),3.); radiance += (uPA*.5+uPC*.6)*fr*uRim*.55; irradiance += (uPA*.9+uPC*.7)*pow(1.-saturate(dot(geometryNormal,geometryViewDir)),2.)*mk.b*(1.-bl)*1.1;`)
-      .replace('#include <opaque_fragment>', `outgoingLight = mix(outgoingLight, vec3(1.,.12,.08)*(.35+fr*1.6), uXray);
+      float gz = dot(geometryNormal,geometryViewDir); gz = 1.03-sqrt(gz*gz+.045); float fr = pow(max(0.,gz),3.); radiance += (uPA*.5+uPC*.6)*fr*uRim*.55; irradiance += (uPA*.9+uPC*.7)*max(0.,gz)*max(0.,gz)*mk.b*(1.-bl)*1.1;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(outgoingLight, vec3(1.,.12,.08)*(.35+fr*1.6), uXray); if (uSon > 0.) { float e = pow(1.-saturate(dot(geometryNormal,geometryViewDir)),1.6), rg = smoothstep(.86,1.,sin(vOb.y*70.+vOb.x*9.-uTi*5.)), pg = pow(fract(uTi*.55-length(vViewPosition)*.12),6.); outgoingLight = mix(outgoingLight, mix(vec3(.004,.03,.2),vec3(.08,.45,1.5),e)+vec3(.02,.2,.55)*rg+vec3(.05,.35,.9)*pg*(.3+e), uSon); }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'char'; return m;
@@ -269,14 +271,14 @@ export class Gore {
   }
   init() { // 0 chunk 1 ribs 2 gut 3 meat 4 neck stump 5 skull shell 6 eye | 7 head 8 left arm 9 right arm 10 lower torso
     const g = defs.gibs, a = defs.ape; for (let k = 0; k < 7; k++) this.pieces.push([subGeo(g, (b, x) => Math.abs(x - k * .6) < .3, [k * .6, 0, 0]), g, [1.3, 1.3, 1.3, 1.3, 1.35, 1.35, 1.35][k], k === 6 ? .035 : .07]);
-    this.pieces.push([subGeo(a, b => b === 'head' || b === 'jaw', [0, .605, 0]), a, 1.35, .15], [subGeo(a, b => /larmL|handL/.test(b), [.5, .385, 0]), a, 1.35, .06], [subGeo(a, b => /larmR|handR/.test(b), [-.5, .385, 0]), a, 1.35, .06], [subGeo(a, b => b === 'root', [0, .2, 0]), a, 1.35, .14]);
+    this.pieces.push([subGeo(a, b => b === 'head' || b === 'jaw', [0, .605, 0]), a, 1.35, .15], [subGeo(a, b => /larmL|handL/.test(b), [.5, .385, 0]), a, 1.35, .06], [subGeo(a, b => /larmR|handR/.test(b), [-.5, .385, 0]), a, 1.35, .06], [subGeo(a, b => b === 'root', [0, .2, 0]), a, 1.35, .14], [subGeo(a, b => b === 'handL', [.68, .385, 0]), a, 1.35, .06], [subGeo(a, b => b === 'handR', [-.68, .385, 0]), a, 1.35, .06]);
   }
   piece(k, col, z, p, s = 1) { const [g, d, sc, r] = this.pieces[k], m = new THREE.Mesh(g, charMat(d)); m.scale.setScalar(sc * s); m.position.copy(p); const u = m.material.userData.u; if (col) u.uTint.value.copy(col); if (k > 6) { u.uBlood.value = .55; } const pr = [new THREE.Color(), new THREE.Color(), V3(0, 1, 0)]; probe(z, p, pr); u.uPA.value.copy(pr[0]); u.uPC.value.copy(pr[1]); u.uPD.value.copy(pr[2]); m.userData.r = r; return m; }
   toss(k, col, z, p, v, s = 1) { const m = this.piece(k, col, z, p, s); this.scene.add(m); this.gibs.push({ m, r: m.userData.r * s, v, w: V3(rand(-9, 9), rand(-9, 9), rand(-9, 9)), t: 0, d: .1 }); while (this.gibs.length > 70) this.drop(0); }
   splash(z, p, dirs, far = 3.4, a = 1.4, b = 2.4) { for (const d of dirs) { const h = ray(z, p, d.normalize(), far); if (h) { const n = h.face.normal.clone(); if (n.dot(d) > 0) n.negate(); this.decal(h.point, n, rand(a, b)); } } }
-  headshot(z, p, col, dir) { // the head is simply gone
+  headshot(z, p, col, dir) { // out through the back: the face stays on
     if (!this.level) return; const D = dir.clone().normalize(); this.spray(p, 100, 6, D); this.spray(p, 80, 5, D.clone().negate().multiplyScalar(.6)); this.spray(p, 70, 5, V3(0, 1, 0));
-    for (const [k, n] of [[5, 5], [6, 2], [3, 8], [2, 2], [0, 2]]) for (let i = 0; i < n * (this.level > 1 ? 2 : 1); i++) this.toss(k, col, z, V3(rand(-.08, .08), rand(-.05, .1), rand(-.08, .08)).add(p), V3(rand(-1, 1), rand(.2, 1.6), rand(-1, 1)).multiplyScalar(rand(1, 2.6)).addScaledVector(D, rand(.8, 4.5)), k === 0 ? .6 : rand(.6, 1));
+    for (const [k, n] of [[5, 4], [3, 9], [2, 2], [0, 3]]) for (let i = 0; i < n * (this.level > 1 ? 2 : 1); i++) this.toss(k, col, z, V3(rand(-.08, .08), rand(-.05, .1), rand(-.08, .08)).add(p), V3(rand(-1, 1), rand(.2, 1.6), rand(-1, 1)).multiplyScalar(rand(1, 2.6)).addScaledVector(D, rand(.8, 4.5)), k === 0 ? .6 : rand(.6, 1));
     const f = []; for (let i = 0; i < 9; i++) f.push(D.clone().add(V3(rand(-.45, .45), rand(-.6, .35), rand(-.45, .45)))); this.splash(z, p, [...f, V3(0, -1, 0), V3(.4, -1, .2), V3(-.3, -1, -.3), ...[.5, .9, 1.4, 2].flatMap(q => [-.4, .1, .5].map(w => D.clone().multiplyScalar(-q).add(V3(D.z * w, -.55, -D.x * w))))], 5, .7, 2.4); this.mist(p, D); snd.head(p);
   }
   mist(p, d = V3()) { for (let i = 0; i < 5; i++) { const m = this.fog.find(f => f.t <= 0); if (!m) return; m.t = m.l = rand(.5, 1.1); m.v.copy(d).multiplyScalar(rand(.5, 2.4)).add(V3(rand(-.5, .5), rand(0, .8), rand(-.5, .5))); m.s.position.copy(p); m.s.visible = true; m.s.material.rotation = rand(6); } }

@@ -23,13 +23,13 @@ h1{font:900 clamp(68px,15vw,190px)/.82 "Big Shoulders Display",Impact,sans-serif
 #warp{position:fixed;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .25s}#warp.on{opacity:1}
 #mods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#mods button{border-radius:14px;background:#3a1518;color:#ffb9a6;font-size:14px;padding:8px 4px}#mods .on{background:#ff6a4a;color:#1a0505}#mods .act{background:#4a2a10;color:#ffcf85}
 #pad{display:none}.touch.playing #pad{display:block}#joy{position:fixed;left:22px;bottom:56px;width:124px;height:124px;border-radius:50%;background:rgba(15,79,80,.45);border:2px solid rgba(243,231,198,.4)}#knob{position:absolute;inset:36px;border-radius:50%;background:rgba(243,231,198,.75)}
-.tb{position:fixed;width:70px;height:70px;border-radius:50%;background:rgba(15,79,80,.65);border:2px solid rgba(243,231,198,.5);font-size:14px}#bJump{right:20px;bottom:64px}#bHit{right:98px;bottom:102px;background:rgba(200,55,31,.75)}#bLamp{right:20px;bottom:146px}#bMenu{left:20px;top:20px}#bMods{right:20px;top:20px;background:rgba(74,42,16,.85)}
+.tb{position:fixed;width:70px;height:70px;border-radius:50%;background:rgba(15,79,80,.65);border:2px solid rgba(243,231,198,.5);font-size:14px}#bJump{right:20px;bottom:64px}#bHit{right:98px;bottom:102px;background:rgba(200,55,31,.75)}#bLamp{right:20px;bottom:146px}#bRip{right:98px;bottom:184px;background:rgba(110,16,20,.8)}#bMenu{left:20px;top:20px}#bMods{right:20px;top:20px;background:rgba(74,42,16,.85)}
 #cred{font-size:11px;opacity:.62;margin-top:10px}#cred a{color:inherit}
 </style></head><body>
 <canvas id="c" aria-label="Brinefall game view"></canvas>
 <canvas id="ascii" aria-hidden="true"></canvas><canvas id="warp" aria-hidden="true"></canvas>
 <div id="dot"></div><div id="toast" class="hud" role="status"></div><div id="line" class="hud"></div><div id="hp" hidden><div id="hpb"></div></div>
-<div id="pad"><div id="joy"><div id="knob"></div></div><button class="tb" id="bJump">Jump</button><button class="tb" id="bHit">Hit</button><button class="tb" id="bLamp">Lamp</button><button class="tb" id="bMenu">Menu</button><button class="tb" id="bMods" hidden>Mods</button></div>
+<div id="pad"><div id="joy"><div id="knob"></div></div><button class="tb" id="bJump">Jump</button><button class="tb" id="bHit">Hit</button><button class="tb" id="bLamp">Lamp</button><button class="tb" id="bRip">Rip</button><button class="tb" id="bMenu">Menu</button><button class="tb" id="bMods" hidden>Mods</button></div>
 <section id="owner" aria-label="Owner mod menu"><header><h2>Owner Mod Menu</h2><button id="closeOwner">Close</button></header><div id="mods"></div></section>
 <section id="menu" aria-label="Menu"><div><h2>Menu</h2><div id="items" style="display:grid;gap:10px"></div></div></section>
 <section id="title"><h1>Brinefall</h1><p>Four kilometres down, the station still has power. You are an ape with a lamp and two good arms. Something else is awake.</p><div id="load"><div id="bar"></div></div>

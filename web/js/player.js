@@ -1,6 +1,7 @@
 // The local player. In VR you move only by pushing the world with your hands; desktop and phone drive the same body.
 // The arm movement follows Another Axiom's published GorillaLocomotion (MIT, see CREDITS.md): a planted hand is a fixed point,
 // your body moves to keep it there, and letting go throws you with the average speed of your last few pushes.
+import { Rip } from './rip.js';
 import { THREE, V3, Rig, rand, clamp, damp, snd, ray, pushOut, sweep, probe, ears } from './engine.js';
 const t1 = V3(), t2 = V3(), t3 = V3(), UP = V3(0, 1, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), M = new THREE.Matrix4();
 const HAND = .05, HEAD = .15, STAND = .68, REACH = 1.35, SLIP1 = .001, SLIP2 = .03, VLIMIT = .3, VMAX = 6.5, JUMP = 1.1, HIST = .1;
@@ -17,7 +18,7 @@ export class Player {
       for (const f of ['ape', 'cracker']) { h.arms[f] = {}; for (const s of [-1, 1]) { const r = new Rig((f === 'ape' ? 'arm' : 'marm') + (s < 0 ? 'L' : '')); r.root.visible = false; g.add(r.root); r.u.uGlow.value = .5; h.arms[f][s] = r; } }
       c.addEventListener('connected', e => { if (e.data.hand || e.data.targetRayMode === 'gaze') return; h.src = e.data; h.s = e.data.handedness === 'left' ? -1 : 1; h.fresh = true; }); c.addEventListener('disconnected', () => { h.src = null; }); return h;
     });
-    this.gun = harpoon(); this.gun.visible = false; this.hist = []; this.lastHead = V3();
+    this.rip = new Rip(this, true); this.gun = harpoon(); this.gun.visible = false; this.hist = []; this.lastHead = V3();
   }
   get left() { return this.hands.find(h => h.s < 0) || this.hands[0]; } get right() { return this.hands.find(h => h.s > 0) || this.hands[1]; }
   setColor(c) { this.color = new THREE.Color(c); this.tint(); }
@@ -113,14 +114,14 @@ export class Player {
         hq.copy(h.q).multiply(qc.setFromRotationMatrix(M.makeBasis(t1.set(0, 1, 0), t2.set(S, 0, 0), t3.set(0, 0, -1)))); if (S < 0) hq.copy(h.q).multiply(qc.setFromRotationMatrix(M.makeBasis(t1.set(0, -1, 0), t2.set(-1, 0, 0), t3.set(0, 0, -1))));
         const b = h.src?.gamepad?.buttons; trig = b?.[0]?.value || 0; grip = b?.[1]?.value || 0; thumb = b?.[3]?.touched || b?.[4]?.touched || b?.[5]?.touched ? 1 : grip; if (armed || holdG) { grip = 1; thumb = 1; }
       } else {
-        const p = this.ph + (R ? 0 : 1.3), b = this.bob || 0, st = Math.sin(p), up = Math.max(0, Math.cos(p)); let x = S * (.2 + .04 * b), y = -.27 + up * .12 * b + Math.sin(performance.now() / 900 + S) * .006, zz = -.4 + st * .17 * b, rx = .22 - st * .4 * b;
-        if (this.climb > 0) { y = .02 + Math.sin(p * 1.4) * .2; zz = -.4; rx = 1.1; } if (!this.ground && !(this.climb > 0) && !this.seat) { y += .08; x *= 1.25; } if (this.seat && !(holdG)) { y = -.33; zz = -.5; x = S * .2; rx = .1; }
+        const p = this.ph + (R ? 0 : 1.3), b = this.bob || 0, st = Math.sin(p), up = Math.max(0, Math.cos(p)); let x = S * (.2 + .04 * b), y = -.27 + up * .12 * b + Math.sin(performance.now() / 900 + S) * .006, zz = -.4 + st * .17 * b, rx = .5 - st * .4 * b;
+        if (this.climb > 0) { y = .02 + Math.sin(p * 1.4) * .2; zz = -.4; rx = 1.1; } if (!this.ground && !(this.climb > 0) && !this.seat) { y += .08; x *= 1.25; } if (this.seat && !(holdG)) { y = -.31; zz = -.5; x = S * .21; rx = .4; }
         if (armed || holdG) { x = .16; y = -.15; zz = -.44 + (this.recoil || 0) * .1; rx = (this.recoil || 0) * .5; grip = 1; thumb = 1; } if (R) this.recoil = damp(this.recoil || 0, 0, 9, dt); if (this.punch > 0 && R) { const k = Math.sin(this.punch / .28 * 3.14); x -= .12 * k; y += .16 * k; zz -= .32 * k; rx = .1; grip = this.form === 'ape' ? 1 : -.5; }
-        if (this.reachOut > 0) { this.reachOut -= dt * .5; x = S * .14; y = -.08; zz = -.62; rx = .3; grip = -.4; } if (this.held) { x = S * .12; y = -.05; zz = -.55; rx = .3; grip = .6; }
+        if (this.reachOut > 0) { this.reachOut -= dt * .5; x = S * .14; y = -.08; zz = -.62; rx = .3; grip = -.4; } const O = this.rip.o; if (!armed && !holdG && ((R && (O.L === 1 || (O.H === 1 && O.by === 'R'))) || (!R && (O.R === 1 || (O.H === 1 && O.by === 'L'))))) { x = S * .17; y = -.29; zz = -.56; rx = .75; grip = .35; } if (this.held) { x = S * .12; y = -.05; zz = -.55; rx = .3; grip = .6; }
         (h.o ??= V3(x, y, zz)).lerp(t1.set(x, y, zz), 1 - Math.exp(-24 * dt)); h.rx = damp(h.rx || 0, rx, 18, dt); t1.copy(h.o).multiplyScalar(A).applyQuaternion(q); const end = V3(), nr = V3(); h.touch = this.mods.noclip ? (end.copy(this.head).add(t1), false) : sweep(z, this.head, HAND * K, t1.clone(), 1, end, nr); h.p.copy(end); h.n.copy(nr); hq.copy(q).multiply(qc.setFromEuler(eu.set(h.rx, S * .1, S * (armed || holdG ? 1.35 : -.12), 'YXZ'))).multiply(FLAT);
       }
       // near a surface the hand lies down on it, so fingers never poke through
-      let near = h.touch ? 1 : 0; t3.set(0, 0, 1).applyQuaternion(hq); if (!near && !armed && !holdG && !this.mods.noclip) { const f = ray(z, h.p, t3, .15 * K); if (f) { near = clamp(1.25 - f.distance / (.15 * K), 0, 1); h.n.copy(f.face.normal); if (h.n.dot(t3) > 0) h.n.negate(); } }
+      let near = h.touch ? 1 : 0; t3.set(0, 0, 1).applyQuaternion(hq); if (!near && !armed && !holdG && !this.mods.noclip) { const f = ray(z, h.p, t3, .18 * K); if (f) { near = clamp(1.25 - f.distance / (.18 * K), 0, 1); h.n.copy(f.face.normal); if (h.n.dot(t3) > 0) h.n.negate(); } }
       h.flat = damp(h.flat, armed || holdG ? 0 : near, h.touch ? 30 : 16, dt);
       if (h.flat > .02) { const N = t1.copy(h.n), F = t2.copy(t3).addScaledVector(N, -t3.dot(N)); if (F.lengthSq() < .02) F.set(0, 1, 0).applyQuaternion(hq).negate().addScaledVector(N, N.dot(t2.set(0, 1, 0).applyQuaternion(hq))); F.normalize(); const X = V3().crossVectors(N, F).normalize(); hq.slerp(qc.setFromRotationMatrix(M.makeBasis(X, N, F)), h.flat); }
       // the rig is posed around the shoulder in world axes; the palm centre sits on the hand sphere
@@ -130,9 +131,9 @@ export class Player {
       const pole = V3().copy(side).multiplyScalar(S * .55).addScaledVector(fwd, -.55); pole.y -= .8; const q2 = rig.ik('uarm', 'larm', 'hand', tgt, pole); rig.b.hand.quaternion.copy(q2).invert().multiply(hq);
       // elbow stays out of walls too
       rig.root.updateMatrixWorld(true); rig.b.larm.getWorldPosition(t1); t2.copy(t1); if (!this.mods.noclip && pushOut(z, t1, .045 * K)) { pole.copy(t1).sub(sh).sub(tgt.clone().multiplyScalar(.5 * A)).normalize(); const q3 = rig.ik('uarm', 'larm', 'hand', tgt, pole); rig.b.hand.quaternion.copy(q3).invert().multiply(hq); }
-      const rest = h.touch ? -.12 : .22, C = h.curl; [[trig, rest], [grip, rest + .06], [thumb, .1]].forEach(([v, r0], i) => C[i] = damp(C[i], v < 0 ? v : r0 + v * (i === 2 ? .7 : 1.15) * (1 - h.flat), 20, dt)); if (this.form === 'cracker' && !h.touch) { C[0] -= dt * 1.2; }
-      rig.b.f1a.rotation.x = C[0] * .8; rig.b.f1b.rotation.x = C[0] * 1.05; rig.b.f2a.rotation.x = C[1] * .8; rig.b.f2b.rotation.x = C[1] * 1.05; rig.b.ta.rotation.set(C[2] * .45, -S * C[2] * .55, 0); rig.b.tb.rotation.set(C[2] * .5, -S * C[2] * .5, 0);
-      h.hq = (h.hq || new THREE.Quaternion()).copy(hq); h.tip.set(S * .024, -.006, .135).multiplyScalar(A).applyQuaternion(hq).add(wrist); h.wrist = wrist;
+      const rest = h.touch ? -.06 : .13, C = h.curl; [[trig, rest], [grip, rest + .06], [thumb, .1]].forEach(([v, r0], i) => C[i] = damp(C[i], v < 0 ? v : r0 + v * (i === 2 ? .7 : 1.15) * (1 - h.flat), 20, dt)); if (this.form === 'cracker' && !h.touch) { C[0] -= dt * 1.2; }
+      rig.b.hand.scale.setScalar(this.form === 'ape' && this.rip.o[R ? 'R' : 'L'] ? .001 : 1); rig.b.f1a.rotation.x = C[0] * .8; rig.b.f1b.rotation.x = C[0] * 1.05; rig.b.f2a.rotation.x = C[1] * .8; rig.b.f2b.rotation.x = C[1] * 1.05; rig.b.ta.rotation.set(C[2] * .45, -S * C[2] * .55, 0); rig.b.tb.rotation.set(C[2] * .5, -S * C[2] * .5, 0);
+      h.hq = (h.hq || new THREE.Quaternion()).copy(hq); h.tip.set(S * .03, -.006, .165).multiplyScalar(A).applyQuaternion(hq).add(wrist); h.wrist = wrist;
       const G = armed ? this.gun : holdG ? this.pistol : null; if (G) { if (vr) G.quaternion.copy(h.q); else { G.quaternion.copy(q); G.rotateX(h.rx * .6); } G.position.set(0, .03, -.045).applyQuaternion(G.quaternion).add(h.p); }
     }
     const L = vr ? this.left : null; if (L?.src) { this.lh.quaternion.copy(L.q); this.lh.position.copy(L.p); } else { this.lh.position.copy(this.head).add(t1.set(0, .07, .12).applyQuaternion(q)); this.lh.quaternion.slerp(q, 1 - Math.exp(-16 * dt)); } this.light.intensity = this.lamp && this.alive && this.form === 'ape' ? 34 * (this.flick ?? 1) : 0;
@@ -164,3 +165,10 @@ export function revolver() { // barrel along -Z, grip at the origin
   const flash = new THREE.PointLight(0xffb060, 0, 9, 1.8); flash.position.set(0, .046, -.36); g.add(flash); Object.assign(g.userData, { cyl, H, flash, tr, spin: 0, cock: 0 }); return g;
 }
 export function gunTick(G, dt) { const u = G.userData; u.f = Math.max(0, (u.f || 0) - dt * 14); u.flash.intensity = u.f * 60; u.spinV = damp(u.spinV || 0, 0, 1.7, dt); u.spin += u.spinV * dt; u.at = damp(u.at || 0, u.to || 0, 18, dt); u.cyl.rotation.z = u.spin + u.at; u.cock = damp(u.cock, u.cockTo || 0, 26, dt); u.H.rotation.x = u.cock * .75; }
+export function potato() { // a boiled potato somebody taped a fuse to
+  const g = new THREE.Group(), geo = new THREE.SphereGeometry(1, 56, 40), p = geo.attributes.position, v = V3(), c = new Float32Array(p.count * 3), n = (x, y, z) => Math.sin(x * 3.1 + 1.3) * Math.sin(y * 2.7 + .4) * Math.sin(z * 3.3 + 2.1), eyes = [[.6, .5, .6], [-.7, .2, .65], [.2, -.6, .75], [-.3, .8, -.5], [.8, -.3, -.5], [-.6, -.6, -.45], [.1, .3, -.95], [.95, .1, .1]].map(e => V3(...e).normalize());
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); let d = 1 + .1 * n(v.x, v.y, v.z) + .035 * n(v.x * 3, v.y * 3, v.z * 3 + 1), k = 1; for (const e of eyes) { const q = Math.max(0, 1 - v.distanceTo(e) / .2); d -= .09 * q * q; k -= .6 * q; } const s = .5 + .5 * Math.sin(v.x * 23 + v.y * 31) * Math.sin(v.z * 29 + v.y * 11); k *= .72 + .28 * s; c[i * 3] = .125 * k; c[i * 3 + 1] = .056 * k; c[i * 3 + 2] = .017 * k; p.setXYZ(i, v.x * d * .062, v.y * d * .054, v.z * d * .085); }
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); geo.computeVertexNormals(); const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, emissive: 0xff2a08, emissiveIntensity: 0 }); g.add(new THREE.Mesh(geo, skin));
+  const tape = new THREE.Mesh(new THREE.TorusGeometry(.0585, .0075, 8, 40), new THREE.MeshStandardMaterial({ color: 0x43484a, roughness: .5, metalness: .2 })); tape.scale.set(1.02, .9, 1.7); g.add(tape);
+  const crv = new THREE.CatmullRomCurve3([V3(0, .04, .0), V3(.004, .075, .006), V3(-.01, .098, .02), V3(.012, .118, .03)]), fuse = new THREE.Mesh(new THREE.TubeGeometry(crv, 20, .0042, 7), new THREE.MeshStandardMaterial({ color: 0x3a2f1a, roughness: .9 })); g.add(fuse); const L = new THREE.PointLight(0xff8a30, .1, 3, 1.2); L.position.set(.012, .13, .03); g.add(L); Object.assign(g.userData, { skin, L, tip: L.position, fl: 1 }); return g;
+}

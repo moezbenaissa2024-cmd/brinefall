@@ -5,7 +5,7 @@ from PIL import Image
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','web','assets')
 Z=sys.argv[1];SPP=int(os.environ.get('SPP','64'));rnd=random.Random(3)
 bpy.ops.wm.read_factory_settings(use_empty=True);S=bpy.context.scene
-MATS={'floor':(.3,.31,.29),'tile':(.05,.17,.16),'wall':(.5,.46,.35),'steel':(.22,.24,.24),'metal':(.3,.3,.3),'teal':(.05,.2,.2),'ochre':(.5,.26,.05),'red':(.35,.05,.03),'rust':(.28,.12,.05),'brass':(.5,.32,.1),'dark':(.03,.03,.035),'cloth':(.22,.13,.09),'coral':(.4,.1,.12),'kelp':(.04,.12,.05),'wood':(.22,.11,.04),'felt':(.02,.13,.11),'snow':(.8,.86,.9),'eAmber':(1,.55,.18),'eCyan':(.2,.8,1),'eGreen':(.3,1,.5),'eRed':(1,.12,.06),'eWhite':(1,.95,.8)}
+MATS={'floor':(.3,.31,.29),'tile':(.05,.17,.16),'wall':(.5,.46,.35),'steel':(.22,.24,.24),'metal':(.3,.3,.3),'teal':(.05,.2,.2),'ochre':(.5,.26,.05),'red':(.35,.05,.03),'rust':(.28,.12,.05),'brass':(.5,.32,.1),'dark':(.03,.03,.035),'cloth':(.22,.13,.09),'coral':(.4,.1,.12),'kelp':(.04,.12,.05),'wood':(.22,.11,.04),'felt':(.02,.13,.11),'snow':(.8,.86,.9),'beige':(.5,.45,.35),'eAmber':(1,.55,.18),'eCyan':(.2,.8,1),'eGreen':(.3,1,.5),'eRed':(1,.12,.06),'eWhite':(1,.95,.8)}
 MN=list(MATS)
 M={}
 for n,c in MATS.items():
@@ -321,12 +321,20 @@ if Z=='hub':
     for i in range(20):sx=rnd.choice((-1,1));drift(sx*rnd.uniform(8.3,9.5),rnd.uniform(-6,6) if sx>0 and 0 else rnd.choice((-1,1))*rnd.uniform(4.2,6.2),rnd.uniform(.4,.9),rnd.uniform(.08,.18))
     # computer housing on a raised deck with a ramp
     ramp((-8.3,-5.9),-4.7,0,4.6,.42,'metal');T=Tr(-8.6,0,0,-90)
-    k=[(-.75,0),(.32,0),(.4,.12),(.34,.62),(.46,.74),(.44,.82),(-.1,.97),(-.22,1.05),(-.3,2.05),(-.5,2.3),(-.75,2.3)];w=3.3;n=len(k)
-    bm=bmesh.new();vs=[bm.verts.new((sx*w/2,p[0],p[1])) for sx in(-1,1) for p in k];[bm.faces.new([vs[i] for i in f]) for f in [(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]+[tuple(range(n)),tuple(range(n,2*n))]];bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bmesh.ops.bevel(bm,geom=bm.edges[:],offset=.06,segments=3,profile=.5,affect='EDGES');bm.verts.index_update();add([v.co[:] for v in bm.verts],[tuple(v.index for v in f.verts) for f in bm.faces],'teal',T);bm.free()
-    for x,r in((-1.18,.33),(1.18,.33)):rlathe([(r+.1,-.06),(r+.12,.06),(r+.03,.13),(r-.02,.05)],'brass',T@Matrix.Translation((x,-.22,1.55))@Rx(-84),32,.03)
-    rbox((1.5,.24,1.08),'brass',T@Matrix.Translation((0,-.3,1.57))@Rx(6),.12,4)
-    for x in(-1.72,1.72):tube([(T@Vector((x,-.3,0)))[:],(T@Vector((x,-.3,2.2)))[:],(T@Vector((x*.8,-.45,2.75)))[:],(T@Vector((x*.5,-.6,3.1)))[:]],.09,'brass',10)
-    rlathe([(0,2.3),(.28,2.3),(.26,2.42),(.12,2.5),(.12,2.75),(0,2.8)],'brass',T@Matrix.Translation((0,-.45,0)),20,.03);marks['pc']=[-8.6,0,0];lamp((-7.2,0,2.6),WH,26,.4)
+    # desk, then a beige desktop machine: base unit, fat CRT, wedge keyboard (keys and glass are added by the game)
+    B_=lambda x,y,z,s,m,b=.02,n=2:rbox(s,m,T@Matrix.Translation((x,y,z)),b,n)
+    B_(0,-.14,.6,(3.5,1.25,.075),'wood',.03,3)
+    for x in(-1.6,1.6):B_(x,-.16,.29,(.09,1.1,.58),'dark')
+    B_(0,-.6,.36,(3.1,.05,.4),'dark',.015);B_(-1.2,-.16,.3,(.62,1.0,.5),'metal',.025)
+    for q in range(2):B_(-1.2,.345,.18+.23*q,(.54,.03,.2),'metal',.012);B_(-1.2,.37,.21+.23*q,(.16,.03,.02),'dark',.008)
+    B_(0,-.47,.82,(1.66,.62,.36),'beige',.03,3)
+    rlathe([(0,0),(.36,0),(.38,.03),(.3,.07),(0,.07)],'beige',T@Matrix.Translation((0,-.5,.985)),32,.015)
+    F_=T@Matrix.Translation((0,-.2,1.585))@Rx(6)
+    for x,z,sx,sz in((0,.455,1.42,.13),(0,-.455,1.42,.19),(-.645,0,.13,.86),(.645,0,.13,.86)):rbox((sx,.2,sz),'beige',F_@Matrix.Translation((x,-.03,z)),.035,3)
+    rbox((1.4,.3,1.0),'beige',F_@Matrix.Translation((0,-.25,0)),.05,3);rbox((1.12,.34,.8),'beige',F_@Matrix.Translation((0,-.5,-.02)),.09,4)
+    q=[(-.12,.638),(.47,.638),(.47,.662),(.45,.678),(-.09,.828),(-.12,.822)];w=1.86;n=len(q)
+    bm=bmesh.new();vs=[bm.verts.new((sx*w/2,p[0],p[1])) for sx in(-1,1) for p in q];[bm.faces.new([vs[i] for i in f]) for f in [(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]+[tuple(range(n)),tuple(range(n,2*n))]];bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bmesh.ops.bevel(bm,geom=bm.edges[:],offset=.008,segments=2,profile=.5,affect='EDGES');bm.verts.index_update();add([v.co[:] for v in bm.verts],[tuple(v.index for v in f.verts) for f in bm.faces],'beige',T);bm.free()
+    marks['pc']=[-8.6,0,0];lamp((-7.2,0,2.6),WH,26,.4)
     for x,y in((4.6,-4.6),(-4.2,-4.8)):table(x,y)
     for x,y,m in((8.6,5.2,'teal'),(8.0,5.7,'ochre'),(8.7,4.4,'rust')):barrel(x,y,m)
     pod(7.4,-5.9,8,0,'red');pod(7.3,-5.9,2,.8,'ochre',(1.1,.75,.65));cyl(-8.6,-4.4);cyl(-8.3,-4.9,1.3,'teal');coral(-7.7,-5.8,7);kelp(5,-5.5,4.7,7,1.5)
