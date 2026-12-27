@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Brinefall</title>
+<meta name="claude:search" content="Brinefall is an original VR horror game played as a shaggy diving ape in a flooded research station. Push off the floor and walls with your hands to move, hide from six sea monsters, use the in-world computer, and play Night Dive, Outbreak or PvP on two maps. Also plays on desktop and phone. Dark, wet, gory, arm-swinging ape movement.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f3e7c6;--sea:#0f4f50;--red:#c8371f}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#020606;color:var(--ink);font:16px/1.5 "Share Tech Mono",ui-monospace,Consolas,monospace;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid #7df3ff;outline-offset:3px}[hidden]{display:none!important}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(20px,5vw,64px);background:linear-gradient(75deg,rgba(2,8,8,.92),rgba(2,8,8,.55) 42%,transparent 75%);transition:opacity .5s;overflow:auto}#title.off{opacity:0;pointer-events:none}
+h1{font:900 clamp(68px,15vw,190px)/.82 "Big Shoulders Display",Impact,sans-serif;margin:0 0 18px;letter-spacing:-.01em}
+#title p{max-width:46ch;margin:0 0 22px}.go{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.go button{padding:14px 26px;border-radius:999px;font-size:19px;background:var(--red);color:#fff4dc}.go button:disabled{background:#33403e;cursor:default}#vr{background:var(--sea)}
+#load{height:6px;border-radius:9px;background:#17302f;max-width:420px;margin:0 0 18px;overflow:hidden}#bar{height:100%;width:0;background:var(--ink)}.ready #load,.ready #pct{display:none}#vrnote{font-size:14px;margin:14px 0 0!important;opacity:.85}
+.hud{position:fixed;left:0;right:0;pointer-events:none;text-align:center;text-shadow:0 1px 6px #000,0 0 2px #000;opacity:0;padding:0 16px}.playing .hud{opacity:1}
+#line{bottom:18px;font-size:16px;white-space:pre-wrap}#toast{top:22%;font:700 clamp(24px,4.2vw,46px)/1.1 "Big Shoulders Display",Impact,sans-serif;color:#ffd38a;visibility:hidden}#toast.on{visibility:visible}
+#dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:0;pointer-events:none;box-shadow:0 0 4px #000}.playing #dot{opacity:.75}
+#hp{position:fixed;left:50%;bottom:52px;width:240px;margin-left:-120px;height:12px;border-radius:9px;background:#2a0b08;overflow:hidden;pointer-events:none}#hpb{height:100%;width:100%;background:var(--red)}
+#owner{position:fixed;inset:0;margin:auto;width:min(620px,94vw);height:max-content;max-height:92vh;overflow:auto;padding:20px;border-radius:26px;background:#1a0709;border:5px solid #b87c2e;display:none;touch-action:pan-y}#owner.on{display:block}#owner header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}h2{margin:0;font:900 clamp(30px,6vw,46px)/1 "Big Shoulders Display",Impact,sans-serif;color:#ff7a5a}#closeOwner{padding:0 18px;border-radius:99px;background:#3a1518}
+#mods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#mods button{border-radius:14px;background:#3a1518;color:#ffb9a6;font-size:14px;padding:8px 4px}#mods .on{background:#ff6a4a;color:#1a0505}#mods .act{background:#4a2a10;color:#ffcf85}
+#pad{display:none}.touch.playing #pad{display:block}#joy{position:fixed;left:22px;bottom:56px;width:124px;height:124px;border-radius:50%;background:rgba(15,79,80,.45);border:2px solid rgba(243,231,198,.4)}#knob{position:absolute;inset:36px;border-radius:50%;background:rgba(243,231,198,.75)}
+.tb{position:fixed;width:70px;height:70px;border-radius:50%;background:rgba(15,79,80,.65);border:2px solid rgba(243,231,198,.5);font-size:14px}#bJump{right:20px;bottom:64px}#bHit{right:98px;bottom:102px;background:rgba(200,55,31,.75)}#bLamp{right:20px;bottom:146px}#bMenu{right:20px;top:20px;background:rgba(74,42,16,.85)}
+</style></head><body>
+<canvas id="c" aria-label="Brinefall game view"></canvas>
+<div id="dot"></div><div id="toast" class="hud" role="status"></div><div id="line" class="hud"></div><div id="hp" hidden><div id="hpb"></div></div>
+<div id="pad"><div id="joy"><div id="knob"></div></div><button class="tb" id="bJump">Jump</button><button class="tb" id="bHit">Hit</button><button class="tb" id="bLamp">Lamp</button><button class="tb" id="bMenu" hidden>Mods</button></div>
+<section id="owner" aria-label="Owner mod menu"><header><h2>Owner Mod Menu</h2><button id="closeOwner">Close</button></header><div id="mods"></div></section>
+<section id="title"><h1>Brinefall</h1><p>Four kilometres down, the station still has power. You are an ape with a lamp and two good arms. Something else is awake.</p><div id="load"><div id="bar"></div></div>
+<div class="go"><button id="play" disabled>Loading the station</button><button id="vr" hidden>Enter VR</button><span id="pct">0%</span></div><p id="vrnote"></p></section>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.0/build/index.module.js"}}</script>
+<script type="module" src="js/game.js"></script>
+</body></html>
