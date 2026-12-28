@@ -1,0 +1,390 @@
+"""Sculpts Seamrip's characters. Usage: creatures.py ape arm buttons barm gibs   (then pack.py)"""
+import numpy as np
+import sys, math, random
+from sdf import Model, hexc
+rnd = random.Random(11)
+
+def stitches(m, pts, bone, mat='thread', w=.011, r=.0028, step=.021, across=(1, 0, 0)):
+    """short dark thread bars laid across a seam line"""
+    for a, b in zip(pts, pts[1:]):
+        L = math.dist(a, b); n = max(1, round(L / step))
+        for i in range(n):
+            t = (i + .5) / n; p = [a[k] + (b[k] - a[k]) * t for k in range(3)]; s = .35 * (1 if i % 2 else -1)
+            m.cap([p[k] - across[k] * w + (0, s * w, 0)[k] for k in range(3)], [p[k] + across[k] * w - (0, s * w, 0)[k] for k in range(3)], r, r, mat, bone, .002)
+
+def ape_paint(p, n, col, nm, ro, occ):
+    """The markings are painted flat on smooth fur, seen from the front: face, belly, ears, calm half-shut eyes, nostrils, a thin smile."""
+    x, y, z = p.T; ax = abs(x); ss = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
+    wob = .0016 * np.sin(x * 410 + 3 * np.sin(y * 330)) + .0014 * np.sin(y * 520 + 2 * np.sin(x * 470)); grain = 1 + .05 * np.sin(x * 900 + 4 * np.sin(y * 700)) * np.sin(y * 1100 + 3 * np.sin(x * 640))
+    lin = lambda h: np.array(hexc(h))
+    def put(k, c, tint=0., rough=None, flat=0.):
+        k = np.clip(k, 0, 1)[:, None]; col[:, :3] = col[:, :3] * (1 - k) + np.asarray(c) * occ[:, None] * k; col[:, 3] = col[:, 3] * (1 - k[:, 0]) + tint * k[:, 0]
+        if rough is not None: ro[:, 0] = ro[:, 0] * (1 - k[:, 0]) + rough * k[:, 0]
+        if flat: nm[:] = nm * (1 - k * flat) + np.array([0, 0, 1.]) * k * flat
+    def patch(d, on):  # cream fur with a soft worn edge: a pale lip, then a thin shadow
+        e = d + wob; put(on * (1 - ss(.0, .005, abs(e - .005))) * .5, lin('#4a4444'), 1.); put(on * (1 - ss(-.0012, .0012, e)), lin('#f3ede0') * grain[:, None]); put(on * (1 - ss(0, .006, abs(e + .008))) * .3, lin('#b9ad98'))
+    # belly: a tall rounded slab
+    patch(((ax / .104) ** 3 + (abs(y - .232) / .165) ** 3) ** (1 / 3) * .104 - .104, (z > .02) * (y < .43))
+    # face: two brow lobes, a waist, a wide muzzle and the whole chin
+    h = (y > .465) * (z > .0); up = np.hypot((ax - .052) / 1.12, (y - .645) / .98) - .058; mid = np.maximum(ax - .098, abs(y - .6) - .05); lo = (np.hypot(ax / .112, (y - .545) / .092) - 1) * .092
+    k = .02; sm = lambda a, b: (lambda q: b * (1 - q) + a * q - k * q * (1 - q))(np.clip(.5 + .5 * (b - a) / k, 0, 1)); patch(sm(sm(up, mid), lo), h)
+    put((y > .48) * (n[:, 2] > .25) * (1 - ss(-.0015, .0015, np.hypot((ax - .158) / .0225, (y - .612) / .039) * .03 - .03 + wob)) * (ax > .136), lin('#e9e0cf') * grain[:, None])
+    f = h * (z > .06); aa = lambda d, w=.0007: 1 - ss(-w, w, d)
+    ex = ax - .05; ey = y - .636; top = .0165 * np.sqrt(np.clip(1 - (ex / .0305) ** 2, 0, 1)); eye = np.maximum(np.maximum(abs(ex) - .0305, ey - top), -ey - .013 - .004 * np.sqrt(np.clip(1 - (ex / .0305) ** 2, 0, 1)))
+    put(f * aa(eye, .0012), lin('#a19d9a'), 0, .5, 1.)
+    pw = .0155; pup = np.maximum(np.maximum(abs(ex + .001) - pw, -ey - .012), ey + .002 - .0145 * np.sqrt(np.clip(1 - ((ex + .001) / pw) ** 2, 0, 1))); put(f * aa(pup), lin('#050505'), 0, .45, 1.)
+    put(f * aa(abs(ey - top) - .0019 - .0008 * np.clip(ex / .03, 0, 1)) * (abs(ex) < .0315), lin('#1b1614'), 0, .8)   # upper lid
+    put(f * aa(np.hypot((ax - .0205) / .85, y - .5735) - .0052), lin('#0c0908'), 0, .9)
+    my = .527 + .022 * (np.clip(ax / .05, 0, 1) ** 1.6); put(f * aa(abs(y - my) - .0029 * (1 - .6 * np.clip(ax / .05, 0, 1)) - .0004) * (ax < .05), lin('#140d0c'), 0, .9)
+
+def ape():
+    """The player: a legless ape, round head, big ears, tall cream belly, thick three-finger arms."""
+    m = Model('ape'); m.paint = ape_paint
+    m.mat('fur', '#a9a9a9', '#f4f4f4', 7, .0011, 105, 95, .96, mask=1); m.mat('soft', '#a9a9a9', '#f4f4f4', 7, .0004, 120, 95, .92, mask=1)
+    m.bone('root', (0, .2, 0)); m.bone('chest', (0, .33, 0), 'root'); m.bone('head', (0, .475, 0), 'chest'); m.bone('jaw', (0, .52, .05), 'head')
+    m.bone('uarmL', (.125, .4, 0), 'chest', True); m.bone('larmL', (.36, .39, -.01), 'uarmL', True); m.bone('handL', (.6, .385, 0), 'larmL', True)
+    for n, z in (('f1', .021), ('f2', -.021)): m.bone(n + 'aL', (.68, .389, z), 'handL', True); m.bone(n + 'bL', (.736, .391, z * 1.1), n + 'aL', True)
+    m.bone('taL', (.616, .379, .032), 'handL', True); m.bone('tbL', (.664, .373, .064), 'taL', True)
+    # pear-shaped body that ends in a round seat
+    m.ell((0, .335, -.004), (.15, .135, .12), 'fur', 'chest'); m.ell((0, .2, 0), (.158, .15, .14), 'fur', 'root', .07); m.ell((0, .09, 0), (.12, .055, .108), 'fur', 'root', .05)
+    m.ell((0, .24, .07), (.112, .17, .066), 'soft', 'root', .03)
+    m.ell((.128, .4, -.004), (.077, .07, .074), 'fur', 'chest', .045, mir=True); m.ell((0, .44, -.012), (.075, .055, .07), 'fur', 'chest', .05)
+    # thick upper arm, heavy forearm, soft wrist
+    m.chain([(.125, .4, 0), (.24, .396, -.008), (.36, .39, -.01)], [.07, .064, .063], 'fur', 'uarmL', .03, True)
+    m.chain([(.36, .39, -.01), (.44, .388, -.006), (.52, .387, -.002), (.6, .385, 0)], [.063, .063, .056, .046], 'fur', 'larmL', .03, True)
+    m.ell((.65, .386, .001), (.06, .027, .048), 'fur', 'handL', .024, mir=True); m.ell((.688, .398, .001), (.02, .015, .04), 'fur', 'handL', .014, mir=True)
+    for f, z, a in (('f1', .0215, .004), ('f2', -.0215, -.004)): m.chain([(.67, .389, z), (.708, .3915, z + a * .4), (.737, .3915, z + a * .8)], [.0245, .0225, .0222], 'fur', f + 'aL', .007, True); m.chain([(.737, .3915, z + a * .8), (.768, .388, z + a), (.802, .38, z + a), (.822, .371, z + a)], [.0222, .0212, .0188, .0152], 'fur', f + 'bL', .006, True)
+    m.chain([(.606, .38, .02), (.638, .376, .05), (.662, .373, .064)], [.0265, .0235, .0218], 'fur', 'taL', .013, True); m.chain([(.662, .373, .064), (.688, .369, .072), (.712, .362, .077)], [.0218, .02, .0155], 'fur', 'tbL', .006, True)
+    # head: a smooth egg with a full round muzzle and big ears; everything on it is painted
+    m.ell((0, .62, -.012), (.14, .138, .13), 'fur', 'head', .03); m.ell((0, .565, .0), (.126, .09, .112), 'fur', 'head', .05)
+    m.ell((.153, .612, -.012), (.033, .05, .017), 'soft', 'head', .012, rot=(0, 24, -5), mir=True); m.ell((.159, .612, .008), (.018, .032, .009), 'soft', 'head', .006, rot=(0, 24, -5), mir=True, cut=True)
+    m.ell((.046, .642, .074), (.066, .056, .046), 'soft', 'head', .03, mir=True); m.ell((0, .552, .062), (.1, .07, .078), 'soft', 'head', .035); m.ell((0, .528, .06), (.084, .052, .07), 'soft', 'jaw', .03)
+    return m, dict(voxel=.0042, tris=5200, tex=2048, tau=.016, ao=.6)
+
+def arm():
+    """First-person right arm. Wrist at the origin, fingers +Z, thumb +X, palm -Y. The left one is mirrored at load."""
+    m = Model('arm') # one colour all over: a gorilla's long tapered fingers, no pads
+    m.mat('fur', '#a9a9a9', '#f4f4f4', 7, .0009, 130, 120, .96, mask=1); m.mat('crease', '#5c5c5c', '#7a7a7a', 0, 0, 1, 20, .95, mask=1)
+    B = m.bone; B('uarm', (0, 0, -.66)); B('larm', (0, 0, -.33), 'uarm'); B('hand', (0, 0, 0), 'larm')
+    B('f1a', (.021, .004, .082), 'hand'); B('f1b', (.0235, .006, .138), 'f1a'); B('f2a', (-.021, .004, .08), 'hand'); B('f2b', (-.0235, .006, .133), 'f2a'); B('ta', (.034, -.006, .016), 'hand'); B('tb', (.064, -.012, .064), 'ta')
+    m.chain([(0, 0, -.74), (0, .002, -.52), (0, 0, -.35)], [.07, .066, .063], 'fur', 'uarm', .03)
+    m.chain([(0, 0, -.35), (0, .001, -.24), (0, .003, -.14), (0, .002, -.05), (0, .001, 0)], [.063, .0645, .059, .0475, .0425], 'fur', 'larm', .03)
+    m.ell((0, .001, .046), (.05, .0285, .062), 'fur', 'hand', .026); m.ell((0, .014, .078), (.044, .017, .022), 'fur', 'hand', .016) # palm, then the ridge of knuckles
+    m.ell((.026, -.012, .022), (.026, .018, .032), 'fur', 'hand', .014) # heel of the thumb
+    for s, b, k in ((1, 'f1', 1.), (-1, 'f2', .96)):
+        x = lambda v: s * v; z = lambda v: .08 + (v - .08) * k
+        m.chain([(x(.021), .004, .07), (x(.0225), .009, z(.108)), (x(.0235), .007, z(.138))], [.0245, .0222, .0225], 'fur', b + 'a', .008)
+        m.chain([(x(.0235), .007, z(.138)), (x(.0242), .003, z(.168)), (x(.0244), -.004, z(.194)), (x(.024), -.012, z(.214))], [.0225, .0205, .019, .0155], 'fur', b + 'b', .005)
+    m.chain([(.03, -.006, .006), (.05, -.01, .036), (.064, -.012, .064)], [.0265, .023, .0215], 'fur', 'ta', .014); m.chain([(.064, -.012, .064), (.072, -.016, .09), (.075, -.021, .112)], [.0215, .0192, .0155], 'fur', 'tb', .005)
+    return m, dict(voxel=.0026, tris=4200, tex=1024, tau=.01, ao=.35)
+
+def metals(m):
+    m.mat('steel', '#2c3032', '#8d9496', 5, .0016, 26, 10, .32); m.mat('rust', '#3a1a0c', '#8a4a22', 3, .003, 24, 9, .75); m.mat('wood', '#5a3a1e', '#b98a52', 4, .003, 24, 9, .6); m.mat('needle', '#7d8486', '#dfe6e8', 5, .0004, 60, 20, .14)
+    m.mat('yarn', '#4a0608', '#b0181c', 4, .0045, 60, 20, .85); m.mat('fur', '#4b4650', '#857d8e', 7, .004, 34, 20, .96); m.mat('stuff', '#8f8270', '#e6dcc6', 5, .012, 16, 10, .95); m.mat('gold', '#6b4814', '#cf9a40', 5, .0012, 30, 10, .3)
+
+def buttons():
+    """BUTTONS: the shop's walking mascot. A sewing machine's idea of an ape, two and a quarter metres tall."""
+    m = Model('buttons'); metals(m)
+    m.mat('face', '#a3947c', '#e2d6bd', 7, .0026, 60, 9, .85); m.mat('hole', '#120303', '#2c0a0a', 4, .003, 30, 9, .3); m.mat('btn', '#050506', '#15141a', 0, 0, 1, 6, .08); m.mat('eye', '#ff2a14', '#ff8a4a', 0, 0, 1, 5, .1, emis=1); m.mat('tape', '#b98f1c', '#f0cf4c', 5, .001, 40, 22, .5); m.mat('thread', '#0f0b0a', '#241a18', 0, 0, 1, 30, .8); m.mat('cush', '#7a0f12', '#c62a2a', 7, .002, 50, 14, .8)
+    B = m.bone; B('root', (0, 1.0, 0)); B('chest', (0, 1.26, 0), 'root'); B('head', (0, 1.68, .02), 'chest'); B('jaw', (0, 1.79, 0), 'head')
+    B('uarmL', (.31, 1.56, 0), 'chest', True); B('larmL', (.48, 1.18, -.02), 'uarmL', True); B('handL', (.53, .78, .12), 'larmL', True); B('ulegL', (.14, .98, 0), 'root', True); B('llegL', (.17, .55, .05), 'ulegL', True); B('footL', (.17, .12, -.02), 'llegL', True)
+    # spine: a stack of thread spools
+    for i in range(6):
+        y = 1.02 + i * .108; b = 'root' if i < 2 else 'chest'; m.cap((0, y - .03, -.04), (0, y + .03, -.04), .062, .062, 'yarn', b, .004); m.tor((0, y - .046, -.04), .052, .021, 'wood', b, .003); m.tor((0, y + .046, -.04), .052, .021, 'wood', b, .003)
+    # rib hoops with dirty stuffing bulging between them
+    m.ell((.03, 1.4, .0), (.14, .17, .1), 'stuff', 'chest', .02); m.ell((-.08, 1.27, .03), (.09, .1, .08), 'stuff', 'chest', .04); m.ell((.09, 1.52, .04), (.08, .07, .07), 'stuff', 'chest', .03)
+    for i, r in enumerate((.17, .205, .225, .225, .2)): m.tor((0, 1.2 + i * .088, .005), r, .0145, 'steel', 'chest', .003, rot=(7 * (-1) ** i, 0, 4 * (-1) ** (i // 2)))
+    m.cap((0, 1.16, .2), (0, 1.58, .2), .017, .02, 'steel', 'chest', .004); m.chain([(.06, 1.2, .2), (-.07, 1.3, .22), (.05, 1.4, .235), (-.06, 1.5, .215)], [.006] * 4, 'yarn', 'chest', .002)
+    m.chain([(-.3, 1.6, 0), (-.12, 1.64, .05), (0, 1.66, 0), (.12, 1.64, .05), (.3, 1.6, 0)], [.036, .03, .04, .03, .036], 'steel', 'chest', .01)
+    m.ell((.31, 1.58, 0), (.085, .08, .085), 'fur', 'chest', .02, mir=True); m.ell((-.31, 1.67, 0), (.075, .055, .075), 'cush', 'chest', .006)
+    for i in range(6): a = i * 1.05; e = (-.31 + .1 * math.cos(a), 1.755 + .02 * (i % 3), .1 * math.sin(a)); m.cap((-.31 + .03 * math.cos(a), 1.68, .03 * math.sin(a)), e, .0035, .0035, 'needle', 'chest', .001); m.ell(e, .0115, ('yarn', 'gold', 'face')[i % 3], 'chest', .001)
+    m.ell((0, 1.02, 0), (.17, .1, .13), 'steel', 'root', .02); m.ell((0, 1.05, .07), (.12, .08, .08), 'fur', 'root', .02)
+    # tape measure scarf
+    m.tor((0, 1.665, .01), .115, .024, 'tape', 'chest', .005, rot=(14, 0, 0)); m.chain([(.06, 1.64, .12), (.09, 1.5, .235), (.07, 1.32, .25), (.1, 1.16, .24)], [.02, .017, .017, .015], 'tape', 'chest', .004)
+    # sprung arms with torn sleeves, needles for fingers
+    m.chain([(.33, 1.54, 0), (.48, 1.18, -.02)], [.021, .02], 'steel', 'uarmL', .005, True)
+    for k in range(9): t = k / 8; m.tor((.335 + .13 * t, 1.51 - .3 * t, -.017 * t), .046, .0088, 'steel', 'uarmL', .002, rot=(0, 0, -23 + 8 * (k % 2)), mir=True)
+    m.cap((.43, 1.18, -.02), (.53, 1.18, -.02), .044, .044, 'wood', 'larmL', .004, True); m.cap((.45, 1.18, -.02), (.51, 1.18, -.02), .054, .054, 'yarn', 'larmL', .003, True)
+    for d in (-.024, .024): m.cap((.48 + d, 1.18, -.02), (.53 + d * .8, .82, .105), .0125, .0125, 'steel', 'larmL', .003, True)
+    m.chain([(.492, 1.08, .012), (.51, .97, .052), (.52, .89, .08)], [.07, .086, .07], 'fur', 'larmL', .014, True); m.ell((.58, .99, .1), (.05, .085, .055), 'stuff', 'larmL', .01, mir=True, cut=True)
+    m.ell((.535, .765, .125), (.055, .06, .035), 'steel', 'handL', .012, rot=(-18, 0, 0), mir=True); m.tor((.532, .81, .11), .034, .016, 'gold', 'handL', .003, rot=(-18, 0, 0), mir=True)
+    for off, d in ((-.043, -.3), (-.014, -.08), (.016, .12), (.045, .34)):
+        p = (.535 + off, .725, .14); q = (p[0] + d * .1, .625, .18); r = (q[0] + d * .08, .53, .25); t = (r[0] + d * .03, .42, .4); m.chain([p, q], [.0135, .012], 'steel', 'handL', .003, True); m.ell(q, .0175, 'gold', 'handL', .002, mir=True); m.chain([q, r, t], [.0115, .0085, .0016], 'needle', 'handL', .003, True)
+    # stacked-disc legs on flat iron feet
+    for k in range(5): t = k / 4; x, y, z = .145 + .022 * t, .92 - .29 * t, .008 + .035 * t; m.cap((x, y - .018, z), (x, y + .018, z), .063 - .008 * t, .063 - .008 * t, 'steel' if k % 2 else 'wood', 'ulegL', .004, True)
+    m.cap((.143, .98, 0), (.17, .55, .05), .026, .024, 'steel', 'ulegL', .004, True); m.cap((.12, .55, .05), (.22, .55, .05), .045, .045, 'gold', 'llegL', .004, True)
+    for k in range(5): t = k / 4; y, z = .47 - .29 * t, .04 - .055 * t; m.cap((.17, y - .016, z), (.17, y + .016, z), .056, .056, 'yarn' if k == 2 else 'steel' if k % 2 else 'wood', 'llegL', .004, True)
+    m.cap((.17, .55, .05), (.17, .1, -.02), .022, .022, 'steel', 'llegL', .004, True); m.ell((.175, .05, .06), (.075, .045, .15), 'rust', 'footL', .02, mir=True); m.ell((.175, .075, -.01), (.05, .05, .05), 'steel', 'footL', .01, mir=True)
+    # head: a mascot head too big for the body, torn open down one side
+    m.cap((0, 1.62, -.02), (0, 1.8, -.02), .034, .034, 'steel', 'head', .004)
+    m.ell((0, 1.98, -.03), (.235, .225, .215), 'fur', 'head', .03); m.ell((.235, 1.98, -.04), (.045, .08, .065), 'fur', 'head', .02, rot=(0, 10, -8), mir=True); m.ell((.258, 1.98, -.012), (.02, .054, .04), 'face', 'head', .006, rot=(0, 20, -8), mir=True)
+    m.ell((.075, 2.02, .125), (.105, .095, .07), 'face', 'head', .02, mir=True); m.ell((0, 1.91, .13), (.15, .085, .095), 'face', 'head', .02)
+    m.ell((0, 1.855, .15), (.155, .062, .15), 'hole', 'head', .015, cut=True)                     # the mouth
+    m.ell((0, 1.795, .055), (.158, .055, .155), 'face', 'jaw', .015); m.ell((0, 1.84, .08), (.128, .045, .125), 'hole', 'jaw', .01, cut=True)
+    for i in range(13):
+        a = -1.3 + i * .2167; x, z = math.sin(a) * .132, .05 + math.cos(a) * .135; L = .055 + .028 * ((i * 5) % 3); m.cap((x, 1.905, z), (x * .95, 1.905 - L, z + .006), .0085, .0012, 'needle', 'head', .002)
+        L = .05 + .026 * ((i * 7) % 3); m.cap((x * .96, 1.815, .045 + (z - .05) * .96), (x * .98, 1.815 + L, z), .0085, .0012, 'needle', 'jaw', .002)
+    m.ell((-.115, 2.045, .16), (.105, .1, .1), 'hole', 'head', .02, cut=True); m.ell((-.1, 2.03, .07), (.085, .085, .08), 'steel', 'head', .008); m.tor((-.098, 2.035, .135), .046, .012, 'gold', 'head', .003, rot=(90, 0, 0)); m.ell((-.098, 2.035, .128), (.033, .033, .022), 'eye', 'head', .002)
+    for a in range(5): m.ell((-.108 + .082 * math.cos(a * 1.1 + .4), 2.04 + .078 * math.sin(a * 1.1 + .4), .1), .026, 'stuff', 'head', .012)
+    m.cap((.088, 2.035, .183), (.09, 2.035, .2), .055, .055, 'btn', 'head', .004); m.tor((.09, 2.035, .235), .045, .0095, 'btn', 'head', .004, rot=(90, 0, 0))
+    for dx, dy in ((-.015, -.015), (.015, -.015), (-.015, .015), (.015, .015)): m.ell((.09 + dx, 2.035 + dy, .256), (.0075, .0075, .02), 'hole', 'head', .001, cut=True)
+    m.chain([(.075, 2.02, .252), (.105, 2.05, .252)], [.0045, .0045], 'yarn', 'head', .001); m.chain([(.105, 2.02, .252), (.075, 2.05, .252)], [.0045, .0045], 'yarn', 'head', .001)
+    cheek = [(.145, 1.865, .16), (.175, 1.9, .125), (.195, 1.945, .085)]
+    for s in (-1, 1): c = [(p[0] * s, p[1], p[2]) for p in cheek]; m.chain(c, [.006] * 3, 'hole', 'head', .003); stitches(m, c, 'head', w=.02, r=.004, step=.026, across=(.45 * s, .75, .2))
+    seam = [(.02, 1.98 + .226 * math.cos(a), -.03 + .216 * math.sin(a)) for a in (.7, .35, 0, -.4, -.8, -1.2)]; stitches(m, seam, 'head', w=.024, r=.0045, step=.032); m.cap((.13, 2.17, -.05), (.21, 2.33, -.1), .006, .005, 'needle', 'head', .002); m.ell((.21, 2.33, -.1), .016, 'gold', 'head', .002)
+    m.blood = [(0, 1.8, .2, .17), (.0, 1.5, .22, .16), (.53, .55, .25, .2), (-.53, .55, .25, .2)]
+    return m, dict(voxel=.0062, tris=16000, tex=2048, tau=.013, ao=1.)
+
+def nutcracker():
+    """THE NUTCRACKER: a wooden soldier two and a half metres tall with a jaw built for heads."""
+    m = Model('nutcracker'); metals(m)
+    m.mat('coat', '#5e0709', '#b5161b', 5, .0016, 26, 9, .5); m.mat('skin', '#a97a55', '#e3b98f', 5, .0014, 22, 8, .42); m.mat('blk', '#060607', '#1b1b20', 5, .001, 26, 10, .3); m.mat('hole', '#120303', '#2c0a0a', 4, .003, 30, 9, .3)
+    m.mat('eyew', '#cfc8b4', '#f6f1e2', 0, 0, 1, 6, .2); m.mat('eye', '#ff2a14', '#ff7a3a', 0, 0, 1, 5, .1, emis=1); m.mat('beard', '#a9a49a', '#f2eee4', 7, .006, 46, 16, .95); m.mat('tooth', '#b9a77e', '#f0e3bf', 5, .0012, 30, 10, .35); m.mat('pant', '#1a2440', '#33457a', 5, .0014, 26, 9, .6)
+    B = m.bone; B('root', (0, 1.02, 0)); B('chest', (0, 1.24, 0), 'root'); B('head', (0, 1.74, 0), 'chest'); B('jaw', (0, 1.9, .02), 'head')
+    B('uarmL', (.33, 1.62, 0), 'chest', True); B('larmL', (.45, 1.24, 0), 'uarmL', True); B('handL', (.48, .84, .08), 'larmL', True); B('ulegL', (.13, 1.0, 0), 'root', True); B('llegL', (.145, .55, .03), 'ulegL', True); B('footL', (.15, .12, -.01), 'llegL', True)
+    # barrel coat with a flared skirt, belt, crossed straps and gold frogging
+    m.chain([(0, 1.2, 0), (0, 1.4, 0), (0, 1.6, 0)], [.2, .225, .215], 'coat', 'chest', .03); m.cap((0, 1.0, 0), (0, 1.14, 0), .225, .2, 'coat', 'root', .03); m.tor((0, .93, 0), .2, .034, 'coat', 'root', .02); m.tor((0, .905, 0), .222, .014, 'gold', 'root', .004)
+    m.tor((0, 1.14, 0), .196, .026, 'blk', 'root', .004); m.ell((0, 1.14, .222), (.05, .042, .014), 'gold', 'root', .004); m.ell((0, 1.14, .232), (.028, .022, .012), 'blk', 'root', .002, cut=True)
+    for s in (-1, 1): m.chain([(s * .17, 1.64, .12), (s * .05, 1.42, .228), (-s * .12, 1.2, .185)], [.016] * 3, 'beard', 'chest', .004)
+    for y in (1.24, 1.34, 1.44, 1.54):
+        for s in (-1, 1): m.ell((s * .075, y, .215), (.021, .021, .014), 'gold', 'chest', .002)
+        m.chain([(-.075, y, .218), (0, y - .012, .234), (.075, y, .218)], [.006] * 3, 'gold', 'chest', .002)
+    m.tor((0, 1.69, 0), .1, .034, 'gold', 'chest', .006)
+    # epaulettes with fringe, peg arms, wooden mitts with three carved fingers
+    m.ell((.31, 1.67, 0), (.12, .034, .105), 'gold', 'chest', .006, mir=True)
+    for k in range(9): a = -1.9 + k * .475; m.cap((.32 + .1 * math.cos(a), 1.66, .095 * math.sin(a)), (.33 + .118 * math.cos(a), 1.575, .112 * math.sin(a)), .013, .009, 'gold', 'chest', .002, True)
+    m.chain([(.33, 1.6, 0), (.4, 1.4, 0), (.45, 1.26, 0)], [.086, .078, .066], 'coat', 'uarmL', .02, True); m.ell((.45, 1.24, 0), (.052, .052, .052), 'wood', 'larmL', .004, mir=True); m.chain([(.452, 1.2, .004), (.468, 1.04, .036), (.476, .95, .055)], [.066, .074, .082], 'coat', 'larmL', .02, True); m.tor((.477, .935, .06), .066, .02, 'gold', 'larmL', .004, rot=(-12, 0, -4), mir=True)
+    m.ell((.485, .82, .085), (.05, .085, .062), 'skin', 'handL', .02, mir=True)
+    for z, dx in ((-.0, .0), (.055, .006)): m.chain([(.492 + dx, .77, .06 + z), (.498 + dx, .68, .085 + z), (.49 + dx, .6, .13 + z)], [.028, .025, .014], 'skin', 'handL', .008, True)
+    m.chain([(.45, .82, .12), (.425, .75, .16), (.43, .68, .185)], [.026, .022, .012], 'skin', 'handL', .008, True); m.ell((.49, .59, .14), (.016, .03, .03), 'hole', 'handL', .006, mir=True)
+    # striped trousers, tall black boots
+    m.chain([(.13, 1.0, 0), (.14, .76, .012), (.145, .58, .03)], [.1, .088, .07], 'pant', 'ulegL', .02, True); m.chain([(.232, .98, .0), (.226, .76, .012), (.214, .6, .03)], [.011] * 3, 'gold', 'ulegL', .003, True)
+    m.ell((.145, .55, .03), (.06, .06, .06), 'wood', 'llegL', .004, mir=True); m.chain([(.146, .47, .025), (.15, .3, .005), (.15, .12, -.01)], [.088, .078, .072], 'blk', 'llegL', .02, True); m.tor((.146, .49, .026), .078, .017, 'gold', 'llegL', .004, mir=True); m.ell((.155, .07, .055), (.082, .066, .165), 'blk', 'footL', .03, mir=True); m.ell((.155, .018, .055), (.09, .018, .175), 'wood', 'footL', .006, mir=True)
+    # block head: painted cheeks, wild round eyes, moustache, and the mouth
+    m.cap((0, 1.68, 0), (0, 1.8, 0), .07, .07, 'skin', 'head', .01); m.chain([(0, 1.88, 0), (0, 2.06, 0)], [.178, .178], 'skin', 'head', .03); m.ell((0, 2.03, .13), (.13, .05, .07), 'skin', 'head', .03)
+    m.ell((0, 1.86, .15), (.128, .072, .15), 'hole', 'head', .008, cut=True); m.ell((0, 1.972, .2), (.032, .046, .06), 'skin', 'head', .014)
+    m.ell((.077, 2.0, .145), (.05, .052, .036), 'hole', 'head', .006, mir=True, cut=True); m.ell((.077, 2.0, .132), (.044, .046, .036), 'eyew', 'head', .002, mir=True); m.ell((.073, 1.998, .163), (.013, .013, .009), 'eye', 'head', .001, mir=True)
+    m.chain([(.03, 2.06, .178), (.08, 2.085, .172), (.135, 2.065, .135)], [.015, .019, .01], 'blk', 'head', .006, True); m.chain([(.012, 1.935, .205), (.07, 1.925, .195), (.125, 1.95, .16), (.165, 1.985, .125)], [.02, .022, .015, .007], 'blk', 'head', .008, True)
+    for k in range(9): x = -.1 + k * .025; m.ell((x, 1.905 - .012 * (k % 2), .165 + .02 * math.cos(x * 14)), (.0118, .03 + .008 * (k % 3), .013), 'tooth', 'head', .002)
+    # the lever jaw, bearded, with its own row of teeth
+    m.cap((-.075, 1.795, .1), (.075, 1.795, .1), .046, .046, 'skin', 'jaw', .02); m.cap((-.08, 1.8, .03), (.08, 1.8, .03), .04, .04, 'skin', 'jaw', .02)
+    for k in range(8): x = -.088 + k * .025; m.ell((x, 1.838 + .01 * (k % 2), .13 + .018 * math.cos(x * 14)), (.0112, .028, .012), 'tooth', 'jaw', .002)
+    m.chain([(0, 1.78, .135), (0, 1.68, .165), (0, 1.55, .19)], [.07, .062, .026], 'beard', 'jaw', .02); m.chain([(.07, 1.785, .11), (.075, 1.7, .14), (.05, 1.6, .17)], [.046, .044, .02], 'beard', 'jaw', .02, True)
+    m.ell((.165, 1.93, -.03), (.055, .15, .13), 'beard', 'head', .02, mir=True); m.ell((0, 1.92, -.14), (.17, .16, .075), 'beard', 'head', .02)
+    # tall bearskin with a gold plate, chin strap, plume
+    m.tor((0, 2.12, 0), .175, .026, 'gold', 'head', .006); m.chain([(0, 2.18, 0), (0, 2.36, -.005), (0, 2.5, -.01)], [.186, .196, .17], 'blk', 'head', .03); m.ell((0, 2.12, .16), (.15, .014, .1), 'blk', 'head', .01); m.ell((0, 2.31, .185), (.06, .072, .02), 'gold', 'head', .006); m.ell((0, 2.31, .206), (.026, .034, .012), 'coat', 'head', .003)
+    m.chain([(.14, 2.42, .08), (.17, 2.55, .06), (.16, 2.68, .02)], [.022, .036, .012], 'coat', 'head', .01)
+    for a, L in ((.5, .3), (2.2, .22), (4.4, .26)): m.chain([(.18 * math.cos(a), 2.1, .16 * math.sin(a)), (.186 * math.cos(a + .15), 2.1 - L * .5, .165 * math.sin(a + .15)), (.182 * math.cos(a), 2.1 - L, .16 * math.sin(a))], [.003, .0045, .0015], 'hole', 'head', .003, cut=True)
+    m.blood = [(0, 1.82, .2, .17), (0, 1.6, .22, .14), (.49, .66, .1, .17), (-.49, .66, .1, .17), (.1, 1.3, .2, .12)]
+    return m, dict(voxel=.0066, tris=14000, tex=2048, tau=.012, ao=1.)
+
+def stilts():
+    """STILTS: pale steel bones round one huge raw red lump, legs of stacked rings, flat heavy feet. It goes on all fours."""
+    m = Model('stilts'); metals(m); K = 1.18; H = lambda x, y, z: (x * K, 1.79 + (y - .475) * K, .03 + z * K) # it wears the same head as the players
+    def paint(p, n, col, nm, ro, occ):
+        q = np.stack([p[:, 0] / K, (p[:, 1] - 1.79) / K + .475, (p[:, 2] - .03) / K], 1); ax = abs(q[:, 0]); e = np.hypot(ax - .05, q[:, 1] - .636); W = np.where((q[:, 1] > .462) & (e > .036) & (q[:, 2] < .16))[0]
+        c, a, o = col[W], nm[W], ro[W]; ape_paint(q[W], n[W], c, a, o, occ[W]); w = q[W]; x = abs(w[:, 0]) - .05 - .006 * np.sin(w[:, 1] * 95 + np.sign(w[:, 0])); soft = lambda d, t: np.clip(1 - d / t, 0, 1)
+        g = np.maximum(soft(np.hypot(x, w[:, 1] - .632) - .036, .012), (w[:, 1] < .64) * (w[:, 1] > .487 + .02 * (w[:, 0] > 0)) * soft(abs(x) - .009, .006)) * (w[:, 2] > .02); g = np.maximum(g, soft(np.hypot(w[:, 0] / 1.5, w[:, 1] - .512) - .014, .016) * (w[:, 2] > .05) * .9)[:, None]
+        mth = (soft(np.hypot(w[:, 0] / .052, (w[:, 1] - .527 - .25 * abs(w[:, 0])) / .0205) - .93, .07) * (w[:, 2] > .05))[:, None]
+        c[:, :3] = c[:, :3] * (1 - g) + np.array(hexc('#5a0607')) * g; o[:, 0] = o[:, 0] * (1 - g[:, 0]) + .16 * g[:, 0]; c[:, :3] = c[:, :3] * (1 - mth) + .004 * mth; col[W], nm[W], ro[W] = c, a, o
+    m.paint = paint; m.mat('hide', '#6f6d69', '#c9c6bf', 7, .0014, 80, 70, .95)
+    m.mat('bone', '#8b8a84', '#eceae2', 5, .0012, 30, 9, .42); m.mat('hole', '#060303', '#1a0606', 4, .002, 30, 9, .4); m.mat('meat', '#4a0507', '#b5201e', 4, .007, 30, 10, .14); m.mat('core', '#4a0405', '#a8120f', 4, .009, 22, 9, .12, emis=1)
+    m.mat('flesh', '#a8443f', '#f0dcd2', 4, .004, 26, 7, .3); m.mat('gap', '#0c0c0e', '#232326', 5, .001, 30, 9, .5); m.mat('lip', '#070506', '#160a0b', 0, 0, 1, 9, .25); m.mat('eye', '#ff1408', '#ff3a1c', 0, 0, 1, 5, .1, emis=1)
+    B = m.bone; B('root', (0, 1.0, 0)); B('chest', (0, 1.16, 0), 'root'); B('neck', (0, 1.68, -.02), 'chest'); B('head', (0, 1.8, .01), 'neck'); B('jaw', H(0, .52, .05), 'head')
+    B('uarmL', (.3, 1.62, 0), 'chest', True); B('larmL', (.42, 1.22, -.03), 'uarmL', True); B('handL', (.5, .78, .03), 'larmL', True); B('ulegL', (.13, .97, 0), 'root', True); B('llegL', (.2, .54, .07), 'ulegL', True); B('footL', (.21, .13, 0), 'llegL', True)
+    def lerp(a, b, t): return tuple(a[k] + (b[k] - a[k]) * t for k in range(3))
+    def rings(a, b, n, R, r, bone, swell=0.):  # a sleeve of fat separate rings with black gaps between them
+        d = [b[k] - a[k] for k in range(3)]; L = math.hypot(*d); rz = -math.degrees(math.asin(d[0] / L)); rx = math.degrees(math.atan2(d[2], d[1])); rx = rx - 180 if rx > 90 else rx + 180 if rx < -90 else rx
+        m.cap(a, b, R * .82, R * .82, 'gap', bone, .002, True)
+        for i in range(n):
+            t = (i + .5) / n; w = R * (1 + swell * math.sin(t * 3.14)); m.tor(lerp(a, b, t), w * .72, r, 'bone', bone, .002, rot=(rx + 5 * (i % 2 * 2 - 1), 0, -rz), mir=True)
+    # pelvis: a bolted block on a square spine
+    for y in (.965, 1.0, 1.035): m.cap((-.075, y, 0), (.075, y, 0), .034, .034, 'steel', 'root', .006)
+    for x in (-.05, 0, .05): m.cap((x, .96, .037), (x, 1.04, .037), .007, .007, 'gap', 'root', .003, cut=True)
+    m.ell((.13, .97, 0), (.05, .05, .05), 'gap', 'ulegL', .004, mir=True); m.cap((0, 1.03, -.01), (0, 1.14, -.02), .034, .03, 'steel', 'root', .004); m.cap((0, 1.12, -.02), (0, 1.3, -.05), .026, .026, 'bone', 'chest', .004); m.cap((0, 1.28, -.09), (0, 1.66, -.1), .026, .026, 'bone', 'chest', .006)
+    for i in range(8): y = 1.3 + i * .048; m.ell((0, y, -.115), (.03, .016, .034), 'bone', 'chest', .004)
+    # the big red thing: pale torn sack, wide open at the front, raw and wet inside
+    m.ell((0, 1.47, .01), (.135, .175, .115), 'flesh', 'chest', .02); m.ell((0, 1.48, .085), (.098, .128, .07), 'core', 'chest', .012); m.ell((.035, 1.52, .13), (.045, .052, .032), 'meat', 'chest', .014); m.ell((-.03, 1.43, .13), (.05, .05, .034), 'core', 'chest', .014); m.ell((-.045, 1.54, .115), (.034, .04, .03), 'meat', 'chest', .012)
+    for a in ([(.0, 1.6, .1), (.06, 1.56, .14), (.03, 1.47, .165), (.06, 1.39, .12)], [(-.08, 1.55, .1), (-.02, 1.5, .16), (-.06, 1.4, .13), (-.02, 1.33, .09)], [(.09, 1.48, .1), (.02, 1.41, .15), (-.03, 1.36, .12)]): m.chain(a, [.012, .015, .014, .009][:len(a)], 'meat', 'chest', .006)
+    for x, y, L in ((-.05, 1.33, .1), (.03, 1.32, .15), (.075, 1.36, .07)): m.chain([(x, y, .07), (x * .9, y - L * .5, .08), (x * .95, y - L, .06)], [.011, .007, .0025], 'meat', 'chest', .006)
+    # ribs: five hoops a side that curl back before they meet
+    for i in range(5):
+        y = 1.62 - i * .078; r = (.17, .205, .215, .2, .165)[i]; pts = [(max(.012, r * math.sin(a)), y - .05 * (a / 2.6) + (.028 if a > 2.6 else 0), -.0 - r * .8 * math.cos(a)) for a in (.1, .6, 1.1, 1.6, 2.05, 2.45, 2.62)]
+        m.chain(pts, [.0165, .0185, .0185, .018, .0175, .0165, .013], 'bone', 'chest', .006, True)
+    m.chain([(.0, 1.66, -.06), (.09, 1.675, .03), (.1, 1.665, .09), (.03, 1.655, .12)], [.017] * 4, 'bone', 'chest', .006, True)
+    # shoulder bars with a clamp at the end
+    m.cap((0, 1.63, -.03), (.29, 1.63, 0), .024, .022, 'bone', 'chest', .004, True); m.tor((.235, 1.63, -.004), .032, .012, 'steel', 'chest', .002, rot=(0, 0, 90), mir=True); m.tor((.27, 1.63, 0), .042, .013, 'bone', 'chest', .002, rot=(0, 0, 90), mir=True)
+    # upper arm: a shaft of torn white meat; forearm: two bowed rods with more of it
+    m.ell((.3, 1.62, 0), (.043, .043, .043), 'steel', 'uarmL', .006, mir=True); m.cap((.3, 1.62, 0), (.42, 1.22, -.03), .02, .02, 'bone', 'uarmL', .004, True)
+    m.chain([(.318, 1.56, -.004), (.345, 1.47, -.012), (.375, 1.37, -.018), (.398, 1.29, -.025)], [.043, .06, .057, .04], 'flesh', 'uarmL', .012, True); m.chain([(.325, 1.52, .035), (.352, 1.43, .044), (.378, 1.33, .028)], [.018, .03, .016], 'meat', 'uarmL', .01, True); m.tor((.327, 1.535, -.005), .05, .009, 'steel', 'uarmL', .002, rot=(0, 0, 17), mir=True); m.tor((.396, 1.3, -.025), .044, .009, 'steel', 'uarmL', .002, rot=(0, 0, 17), mir=True)
+    m.cap((.375, 1.215, -.03), (.465, 1.225, -.03), .034, .034, 'steel', 'larmL', .004, True); m.chain([(.42, 1.19, -.07), (.425, 1.13, -.1)], [.02, .006], 'bone', 'larmL', .006, True)
+    for sx, sz in ((-.036, 0), (.036, 0), (0, .034)): m.chain([(.42, 1.2, -.03), (.44 + sx, 1.1, -.015 + sz), (.462 + sx * 1.1, .97, .005 + sz), (.485 + sx * .5, .85, .022 + sz * .4), (.496, .8, .03)], [.014, .0125, .0125, .0125, .014], 'bone', 'larmL', .004, True)
+    m.chain([(.432, 1.14, -.018), (.45, 1.04, -.004), (.468, .95, .01)], [.022, .034, .02], 'flesh', 'larmL', .01, True); m.chain([(.44, 1.1, .012), (.455, 1.0, .026), (.466, .94, .026)], [.01, .018, .008], 'meat', 'larmL', .008, True); m.tor((.496, .81, .028), .031, .012, 'bone', 'larmL', .002, rot=(-6, 0, 10), mir=True)
+    # hand: a knuckle block and three long jointed claws, one set apart
+    m.ell((.505, .755, .034), (.036, .042, .034), 'bone', 'handL', .01, mir=True)
+    for dx, dz, sp in ((.018, .022, 1.), (.02, -.022, -1.), (-.03, .008, 0)):
+        p = (.505 + dx, .735, .034 + dz); q = (p[0] + (.012 if dx > 0 else -.05), .655, p[2] + .03 * sp + .008); r = (q[0] + (.012 if dx > 0 else -.012), .57, q[2] + .012 * sp + .01); t = (r[0] - (.012 if dx > 0 else -.02), .5, r[2] + .012)
+        m.cap(p, q, .0145, .0125, 'bone', 'handL', .003, True); m.ell(q, (.0185,) * 3, 'steel', 'handL', .003, mir=True); m.cap(q, r, .0128, .011, 'bone', 'handL', .003, True); m.ell(r, (.0155,) * 3, 'steel', 'handL', .003, mir=True); m.cap(r, t, .0115, .0035, 'bone', 'handL', .003, True)
+    # legs: fat banded thighs, stacked-ring shins, a square cuff, big flat feet
+    rings((.138, .92, .01), (.193, .6, .062), 6, .088, .0235, 'ulegL', .16); m.cap((.15, .54, .07), (.25, .54, .07), .043, .043, 'steel', 'llegL', .004, True); m.ell((.2, .55, .115), (.034, .042, .02), 'bone', 'llegL', .006, mir=True)
+    rings((.202, .49, .062), (.209, .22, .012), 7, .07, .0185, 'llegL', .05); m.cap((.209, .215, .01), (.21, .15, 0), .05, .056, 'bone', 'llegL', .004, True); m.tor((.209, .205, .008), .05, .01, 'steel', 'llegL', .002, mir=True)
+    # a machine's foot: an ankle drum, overlapping plates across the top, two blunt hinged toes and a heel block
+    m.cap((.165, .115, 0), (.255, .115, 0), .042, .042, 'steel', 'footL', .003, True)
+    m.cap((.175, .046, -.07), (.245, .046, -.07), .043, .043, 'bone', 'footL', .003, True); m.cap((.165, .022, -.02), (.255, .022, -.02), .02, .02, 'gap', 'footL', .002, True)
+    for t in range(6): z = -.035 + t * .032; h = .066 - t * .0062; w = .036 + t * .0062; m.cap((.21 - w, h, z), (.21 + w, h, z), h * .62, h * .62, 'bone', 'footL', .012, True); m.cap((.21 - w, .02, z), (.21 + w, .02, z), .02, .02, 'bone', 'footL', .006, True)
+    m.cap((.13, .04, .152), (.29, .04, .152), .029, .029, 'gap', 'footL', .002, True)
+    for x, a, L in ((.142, -.016, .27), (.21, 0, .3), (.278, .016, .275)): # three jointed toes
+        m.cap((x, .036, .175), (x + a * .5, .036, .222), .03, .029, 'bone', 'footL', .002, True); m.ell((x + a * .6, .035, .238), (.02, .02, .02), 'gap', 'footL', .001, mir=True); m.cap((x + a * .7, .033, .252), (x + a, .029, L), .027, .022, 'bone', 'footL', .002, True)
+    for x in (.18, .24): m.cap((x, .2, .035), (x, .09, .1), .0095, .0095, 'steel', 'footL', .002, True)
+    # neck: a short thick stub
+    m.chain([(0, 1.64, -.04), (0, 1.73, -.02), (0, 1.83, .005)], [.04, .036, .04], 'bone', 'neck', .008); m.tor((0, 1.715, -.022), .038, .011, 'steel', 'neck', .003, rot=(12, 0, 0)); m.chain([(.045, 1.66, .01), (.058, 1.74, .03), (.05, 1.82, .05)], [.01, .009, .01], 'meat', 'neck', .004, True)
+    # head: exactly an ape's head, with rods through its burning eyes
+    def e(c, rr, mat, bone, k, **o): m.ell(H(*c), tuple(v * K for v in rr), mat, bone, k * K, **o)
+    e((0, .62, -.012), (.14, .138, .13), 'hide', 'head', .03); e((0, .565, .0), (.126, .09, .112), 'hide', 'head', .05)
+    e((.153, .612, -.012), (.033, .05, .017), 'hide', 'head', .012, rot=(0, 24, -5), mir=True); e((.159, .612, .008), (.018, .032, .009), 'hide', 'head', .006, rot=(0, 24, -5), mir=True, cut=True)
+    e((.046, .642, .074), (.066, .056, .046), 'hide', 'head', .03, mir=True); e((0, .552, .062), (.1, .07, .078), 'hide', 'head', .035); e((0, .528, .06), (.084, .052, .07), 'hide', 'jaw', .03)
+    e((.05, .636, .112), (.034, .03, .02), 'eye', 'head', .001, mir=True)
+    # a bent steel-white rod each side: out of the back of the skull, round past the ear, and straight into the eye
+    m.chain([H(.05, .637, .1), H(.056, .64, .142), H(.125, .672, .112), H(.2, .716, .02), H(.226, .738, -.05), H(.212, .74, -.085), H(.115, .705, -.075)], [.0145, .0155, .016, .016, .0165, .0165, .017], 'bone', 'head', .003, True)
+    m.tor(H(.136, .712, -.077), .021, .009, 'steel', 'head', .002, rot=(0, 0, 75), mir=True); m.chain([H(.058, .64, .134), H(.09, .656, .126)], [.0175, .0172], 'meat', 'head', .002, True)
+    m.blood = [(0, 1.72, .02, .09), (.0, 1.47, .1, .17), (.34, 1.45, 0, .13), (-.36, 1.4, 0, .14), (.45, 1.02, 0, .1), (-.45, 1.05, 0, .11), (.5, .56, .05, .1), (-.5, .56, .05, .1)]
+    return m, dict(voxel=.0062, tris=17000, tex=2048, tau=.02, ao=1.)
+
+def hush():
+    """HUSH: pale, starved and far too tall, with a mouth where the face should be. It hears you before it sees you."""
+    m = Model('hush'); metals(m)
+    m.mat('flesh', '#6f665e', '#c9beb1', 7, .003, 40, 9, .5); m.mat('dark', '#1c1414', '#4a3936', 7, .003, 30, 10, .55); m.mat('hole', '#120203', '#3a080a', 4, .004, 30, 9, .18); m.mat('gum', '#4a0a0e', '#a82c30', 4, .004, 40, 10, .16); m.mat('tooth', '#a08a5c', '#e6d6a8', 5, .001, 30, 10, .3)
+    B = m.bone; B('root', (0, 1.18, 0)); B('chest', (0, 1.42, -.01), 'root'); B('head', (0, 2.02, .1), 'chest'); B('jaw', (0, 2.12, .1), 'head')
+    B('uarmL', (.24, 1.86, 0), 'chest', True); B('larmL', (.36, 1.3, -.05), 'uarmL', True); B('handL', (.38, .66, .1), 'larmL', True); B('ulegL', (.11, 1.16, 0), 'root', True); B('llegL', (.14, .64, .08), 'ulegL', True); B('footL', (.14, .12, -.03), 'llegL', True)
+    # a sack of skin over bones: hollow belly, every rib showing, a ridge of spine
+    m.ell((0, 1.17, 0), (.135, .095, .09), 'flesh', 'root', .05); m.chain([(0, 1.2, 0), (0, 1.36, -.015), (0, 1.5, -.01)], [.095, .068, .1], 'flesh', 'root', .05); m.ell((0, 1.68, -.01), (.185, .23, .125), 'flesh', 'chest', .06); m.ell((.2, 1.86, -.01), (.085, .07, .075), 'flesh', 'chest', .05, mir=True)
+    for i in range(7):
+        y = 1.53 + i * .05; w = .15 + .035 * math.sin((i + 1) / 7 * 2.7); m.chain([(.02, y - .03, .118), (w * .6, y - .012, .108), (w * .97, y + .012, .045), (w, y + .035, -.05)], [.009, .0125, .0125, .009], 'flesh', 'chest', .012, True)
+    m.ell((0, 1.4, .085), (.075, .1, .035), 'dark', 'root', .04, cut=True)
+    for i in range(14): y = 1.2 + i * .058; m.ell((0, y, -.1 - .035 * math.sin(i / 13 * 3)), (.019, .017, .03), 'flesh', 'root' if i < 4 else 'chest', .012)
+    m.chain([(.03, 1.9, .07), (.12, 1.91, .07), (.23, 1.89, .02)], [.014, .015, .02], 'flesh', 'chest', .015, True)
+    m.chain([(-.11, 1.75, .125), (-.03, 1.6, .15), (.06, 1.47, .13), (.09, 1.33, .1)], [.011, .02, .018, .008], 'hole', 'chest', .006, cut=True); 
+    for k in range(6): t = k / 5; c = (-.09 + .18 * t, 1.72 - .37 * t, .135 + .02 * math.sin(t * 3.1)); m.cap((c[0] - .03, c[1] - .012, c[2]), (c[0] + .03, c[1] + .012, c[2]), .005, .005, 'steel', 'chest', .001)
+    # long neck craning forward
+    m.chain([(0, 1.88, -.01), (0, 1.98, .03), (0, 2.07, .08), (0, 2.15, .1)], [.078, .056, .05, .055], 'flesh', 'chest', .03); [m.chain([(s * .05, 1.89, .06), (s * .03, 2.0, .085), (s * .022, 2.08, .125)], [.014, .011, .009], 'flesh', 'chest', .012) for s in (-1, 1)]
+    # arms to the shins, joints like knots, hooked fingers
+    m.chain([(.24, 1.86, 0), (.3, 1.6, -.02), (.36, 1.32, -.05)], [.05, .038, .036], 'flesh', 'uarmL', .03, True); m.ell((.36, 1.3, -.055), (.044, .05, .05), 'flesh', 'larmL', .02, mir=True); m.chain([(.36, 1.3, -.05), (.372, 1.08, .01), (.38, .7, .09)], [.037, .044, .026], 'flesh', 'larmL', .02, True)
+    m.chain([(.385, 1.2, -.02), (.4, 1.0, .03), (.392, .76, .085)], [.006, .009, .006], 'dark', 'larmL', .008, True); m.ell((.382, .62, .11), (.028, .06, .045), 'flesh', 'handL', .02, mir=True)
+    for z, dz in ((-.032, -.03), (.0, .0), (.032, .03)):
+        a = (.385, .57, .115 + z); b = (.4, .43, .14 + z + dz); c = (.392, .29, .19 + z + dz * 1.6); d = (.37, .19, .26 + z + dz * 1.8); m.chain([a, b, c], [.017, .0135, .0125], 'flesh', 'handL', .008, True); m.ell(b, .018, 'flesh', 'handL', .006, mir=True); m.chain([c, d], [.0125, .0015], 'dark', 'handL', .004, True)
+    m.chain([(.36, .62, .14), (.33, .53, .19), (.335, .43, .23)], [.016, .013, .002], 'flesh', 'handL', .008, True)
+    # wasted legs, big bare feet
+    m.chain([(.11, 1.16, 0), (.13, .9, .045), (.14, .66, .08)], [.075, .055, .043], 'flesh', 'ulegL', .04, True); m.ell((.14, .64, .095), (.044, .055, .045), 'flesh', 'llegL', .02, mir=True); m.chain([(.14, .62, .075), (.143, .42, .02), (.14, .14, -.03)], [.042, .045, .028], 'flesh', 'llegL', .02, True)
+    m.ell((.14, .055, .04), (.045, .035, .1), 'flesh', 'footL', .03, mir=True); [m.chain([(.14 + dx * .7, .04, .1), (.14 + dx, .028, .17), (.14 + dx * 1.2, .01, .215)], [.018, .015, .003], 'flesh', 'footL', .008, True) for dx in (-.032, 0, .032)]
+    # the head: smooth skin where eyes should be, split by a mouth that runs up to the brow
+    m.ell((0, 2.31, .1), (.105, .155, .13), 'flesh', 'head', .04); m.ell((0, 2.2, .15), (.085, .1, .085), 'flesh', 'head', .04)
+    m.ell((.052, 2.36, .205), (.03, .024, .02), 'dark', 'head', .02, mir=True, cut=True); m.ell((0, 2.235, .235), (.05, .135, .1), 'hole', 'head', .012, cut=True)
+    for i in range(18):
+        a = i / 18 * 6.283 + .15
+        if math.cos(a) < -.55: continue
+        x, y = .055 * math.sin(a), 2.245 + .135 * math.cos(a); m.cap((x, y, .2), (x * .25, 2.245 + (y - 2.245) * .55, .235), .0105, .0012, 'tooth', 'head', .003); m.ell((x * 1.05, y, .195), (.014, .014, .012), 'gum', 'head', .006)
+    m.chain([(.062, 2.14, .12), (.052, 2.08, .19), (0, 2.06, .222)], [.028, .026, .028], 'flesh', 'jaw', .02, True); m.ell((0, 2.105, .165), (.04, .024, .06), 'gum', 'jaw', .01)
+    for i in range(9): a = -1. + i * .25; x, z = .05 * math.sin(a), .16 + .062 * math.cos(a); m.cap((x, 2.085, z), (x * .9, 2.145 + .012 * (i % 3), z), .0095, .001, 'tooth', 'jaw', .003)
+    for k in range(9): a = k * .7; m.chain([(.05 * math.cos(a), 2.45, .08 + .05 * math.sin(a)), (.115 * math.cos(a), 2.36, .08 + .13 * math.sin(a)), (.125 * math.cos(a + .2), 2.18 - .03 * (k % 3), .06 + .12 * math.sin(a + .2))], [.007, .006, .002], 'dark', 'head', .006) if math.sin(a) < .55 else None
+    m.blood = [(0, 1.72, .02, .09), (.0, 1.47, .1, .17), (.34, 1.45, 0, .13), (-.36, 1.4, 0, .14), (.45, 1.02, 0, .1), (-.45, 1.05, 0, .11), (.5, .56, .05, .1), (-.5, .56, .05, .1)]
+    return m, dict(voxel=.0062, tris=14000, tex=2048, tau=.02, ao=1.)
+
+def grub():
+    """GRUB: half of somebody, bolted to four long iron legs that never stop moving."""
+    m = Model('grub'); metals(m)
+    m.mat('flesh', '#5f4a40', '#bd9c86', 7, .004, 34, 9, .45); m.mat('hole', '#120203', '#3a080a', 4, .004, 30, 9, .18); m.mat('meat', '#3d0507', '#a32423', 4, .007, 34, 10, .15); m.mat('tooth', '#a08a5c', '#e6d6a8', 5, .001, 30, 10, .3); m.mat('eye', '#d8d4a0', '#fffbd0', 0, 0, 1, 5, .1, emis=1); m.mat('iron', '#17181a', '#4a4d50', 5, .0022, 30, 10, .42)
+    B = m.bone; B('root', (0, .86, -.12)); B('chest', (0, 1.02, .02), 'root'); B('head', (0, 1.4, .24), 'chest'); B('jaw', (0, 1.42, .28), 'head'); B('uarmL', (.24, 1.28, .12), 'chest', True); B('larmL', (.42, .98, .16), 'uarmL', True); B('handL', (.4, .62, .4), 'larmL', True)
+    for l, (hx, hz, kx, kz, fx, fz) in ((1, (.15, .02, .5, .3, .72, .55)), (2, (.15, -.24, .52, -.52, .74, -.82))): B(f'u{l}L', (hx, .86, hz), 'root', True); B(f'l{l}L', (kx, 1.22, kz), f'u{l}L', True); B(f'e{l}L', (fx, .05, fz), f'l{l}L', True)
+    # iron cradle the torso is screwed into
+    m.ell((0, .84, -.12), (.17, .085, .23), 'iron', 'root', .03); m.tor((0, .92, -.06), .165, .028, 'rust', 'root', .008, rot=(14, 0, 0)); [m.cap((.165 * math.cos(a), .9, -.06 + .165 * math.sin(a)), (.165 * math.cos(a), .965, -.06 + .165 * math.sin(a)), .013, .013, 'steel', 'root', .002) for a in (0, .9, 1.8, 2.7, 3.6, 4.5, 5.4)]
+    m.ell((0, .8, -.34), (.1, .1, .12), 'rust', 'root', .03); m.chain([(0, .78, -.4), (.03, .7, -.5), (-.02, .58, -.53)], [.05, .04, .012], 'meat', 'root', .02)
+    # bloated torso bent forward
+    m.ell((0, 1.05, .0), (.195, .17, .16), 'flesh', 'chest', .05); m.ell((0, 1.23, .08), (.225, .17, .155), 'flesh', 'chest', .06); m.ell((.2, 1.29, .1), (.1, .09, .1), 'flesh', 'chest', .05, mir=True); m.ell((0, 1.32, -.02), (.16, .09, .12), 'flesh', 'chest', .05)
+    for i in range(8): t = i / 7; m.ell((0, .98 + .4 * t, -.15 + .1 * t * t + .02), (.026, .024, .036), 'flesh', 'chest', .014)
+    m.ell((.03, 1.06, .16), (.085, .1, .06), 'hole', 'chest', .012, cut=True); [m.chain([(-.03 + k * .03, 1.12, .12), (-.02 + k * .028, 1.03, .155), (-.03 + k * .034, .95, .15)], [.02, .024, .014], 'meat', 'chest', .012) for k in range(4)]
+    for k in range(5): m.cap((-.07 + k * .045, 1.17 + .006 * (k % 2), .185), (-.065 + k * .043, 1.12, .2), .0052, .0052, 'steel', 'chest', .001)
+    # iron legs: pistons above, blades below
+    for l, (hx, hz, kx, kz, fx, fz) in ((1, (.15, .02, .5, .3, .72, .55)), (2, (.15, -.24, .52, -.52, .74, -.82))):
+        h, k, f = (hx, .86, hz), (kx, 1.22, kz), (fx, .05, fz); lerp = lambda a, b, t: tuple(a[q] + (b[q] - a[q]) * t for q in range(3)); m.ell(h, .058, 'iron', f'u{l}L', .01, mir=True); m.chain([h, lerp(h, k, .5), k], [.034, .026, .03], 'iron', f'u{l}L', .01, True); m.cap(tuple(v + d for v, d in zip(h, (.0, .06, 0))), tuple(v + d for v, d in zip(lerp(h, k, .85), (0, .045, 0))), .014, .011, 'steel', f'u{l}L', .004, True)
+        for q in range(5): m.ell(lerp(h, k, .2 + q * .13), .037, 'rust', f'u{l}L', .003, mir=True)
+        m.ell(k, .05, 'steel', f'l{l}L', .006, mir=True); m.chain([k, lerp(k, f, .35), lerp(k, f, .72)], [.032, .036, .02], 'iron', f'l{l}L', .012, True); m.chain([lerp(k, f, .7), lerp(k, f, .88)], [.021, .013], 'iron', f'l{l}L', .006, True); m.chain([lerp(k, f, .88), (fx, .0, fz)], [.014, .003], 'needle', f'e{l}L', .004, True)
+    # its own two arms still reach
+    m.chain([(.24, 1.28, .12), (.34, 1.13, .14), (.42, .99, .16)], [.072, .058, .05], 'flesh', 'uarmL', .03, True); m.chain([(.42, .98, .16), (.42, .82, .27), (.4, .64, .39)], [.05, .054, .033], 'flesh', 'larmL', .02, True); m.ell((.398, .6, .42), (.04, .05, .042), 'flesh', 'handL', .02, mir=True)
+    for q in (-.03, .0, .03): m.chain([(.398 + q, .565, .44), (.395 + q * 1.5, .49, .5), (.385 + q * 1.7, .43, .59)], [.0185, .015, .012], 'flesh', 'handL', .008, True); m.cap((.385 + q * 1.7, .43, .59), (.38 + q * 1.7, .4, .64), .011, .0015, 'hole', 'handL', .004, True)
+    # head: bald, lipless, screaming, lamps screwed in for eyes
+    m.chain([(0, 1.34, .12), (0, 1.4, .22)], [.085, .078], 'flesh', 'head', .03); m.ell((0, 1.53, .27), (.125, .135, .14), 'flesh', 'head', .03); m.ell((0, 1.445, .345), (.09, .06, .075), 'flesh', 'head', .03); m.ell((0, 1.565, .375), (.105, .024, .036), 'flesh', 'head', .02)
+    m.ell((0, 1.415, .375), (.077, .062, .1), 'hole', 'head', .01, cut=True)
+    for s in (-1, 1): m.ell((s * .052, 1.525, .385), (.037, .035, .04), 'hole', 'head', .01, cut=True); m.tor((s * .052, 1.525, .385), .031, .009, 'steel', 'head', .003, rot=(90, 0, 0)); m.ell((s * .052, 1.525, .375), (.024, .024, .014), 'eye', 'head', .002)
+    m.ell((.012, 1.485, .425), (.008, .016, .02), 'hole', 'head', .004, mir=True, cut=True)
+    for i in range(12): a = -1.15 + i * .209; x, z = .074 * math.sin(a), .335 + .085 * math.cos(a); m.cap((x, 1.468, z), (x, 1.468 - .034 - .012 * (i % 3), z + .003), .0095, .0025, 'tooth', 'head', .003)
+    m.chain([(.09, 1.43, .24), (.08, 1.345, .31), (.045, 1.32, .39), (0, 1.315, .415)], [.03, .027, .027, .03], 'flesh', 'jaw', .02, True)
+    for i in range(10): a = -1.05 + i * .2333; x, z = .066 * math.sin(a), .325 + .08 * math.cos(a); m.cap((x, 1.33, z), (x, 1.33 + .038 + .012 * (i % 3), z), .0095, .0025, 'tooth', 'jaw', .003)
+    m.chain([(-.08, 1.62, .32), (-.02, 1.665, .27), (.05, 1.66, .22), (.09, 1.6, .17)], [.009, .013, .012, .006], 'hole', 'head', .005, cut=True); [m.cap((-.075 + k * .04, 1.65 - abs(k - 1.6) * .012, .33 - k * .035), (-.05 + k * .04, 1.675 - abs(k - 1.6) * .014, .285 - k * .035), .005, .005, 'steel', 'head', .001) for k in range(4)]
+    m.blood = [(0, 1.72, .02, .09), (.0, 1.47, .1, .17), (.34, 1.45, 0, .13), (-.36, 1.4, 0, .14), (.45, 1.02, 0, .1), (-.45, 1.05, 0, .11), (.5, .56, .05, .1), (-.5, .56, .05, .1)]
+    return m, dict(voxel=.0064, tris=16000, tex=2048, tau=.014, ao=1.)
+
+def brute():
+    """BRUTE: a burnt ape the size of a doorway. No face left, only the hole somebody made."""
+    m = Model('brute'); metals(m)
+    m.mat('hide', '#120e0d', '#4c3f3a', 7, .007, 26, 9, .72); m.mat('crack', '#ff3a10', '#ff9a30', 4, .004, 30, 10, .4, emis=1); m.mat('hole', '#120203', '#3a080a', 4, .004, 30, 9, .16); m.mat('meat', '#3d0507', '#a32423', 4, .009, 30, 10, .16); m.mat('tooth', '#8c7750', '#dccb9c', 5, .0014, 26, 10, .32); m.mat('nail', '#0c0b0b', '#35302c', 5, .001, 30, 10, .3)
+    B = m.bone; B('root', (0, .92, -.02)); B('chest', (0, 1.16, 0), 'root'); B('head', (0, 1.78, .18), 'chest'); B('jaw', (0, 1.78, .24), 'head'); B('uarmL', (.42, 1.68, .02), 'chest', True); B('larmL', (.62, 1.14, .0), 'uarmL', True); B('handL', (.62, .54, .16), 'larmL', True); B('ulegL', (.2, .9, 0), 'root', True); B('llegL', (.24, .5, .08), 'ulegL', True); B('footL', (.24, .12, -.02), 'llegL', True)
+    m.ell((0, .96, .0), (.26, .2, .2), 'hide', 'root', .08); m.ell((0, 1.22, .04), (.31, .27, .24), 'hide', 'chest', .1); m.ell((0, 1.56, .0), (.39, .27, .26), 'hide', 'chest', .1); m.ell((0, 1.76, -.1), (.26, .17, .2), 'hide', 'chest', .08); m.ell((.37, 1.7, .0), (.18, .16, .17), 'hide', 'chest', .07, mir=True); m.ell((.15, 1.55, .2), (.15, .11, .08), 'hide', 'chest', .05, mir=True)
+    # split down the front: ribs and embers
+    m.ell((.02, 1.3, .26), (.085, .24, .09), 'hole', 'chest', .02, cut=True); m.ell((.02, 1.3, .2), (.06, .2, .05), 'meat', 'chest', .02)
+    for k in range(5):
+        for s in (-1, 1): y = 1.13 + k * .085; m.chain([(.02 + s * .105, y + .02, .25), (.02 + s * .07, y + .004, .29), (.02 + s * .02, y - .012, .285)], [.017, .014, .004], 'tooth', 'chest', .006)
+    for pts in ([(.06, 1.52, .245), (.14, 1.62, .25), (.24, 1.64, .2), (.32, 1.72, .13)], [(-.04, 1.5, .25), (-.13, 1.55, .262), (-.2, 1.47, .235), (-.3, 1.5, .175)], [(.08, 1.12, .262), (.17, 1.08, .24), (.24, 1.14, .195)], [(-.03, 1.1, .272), (-.12, 1.04, .235), (-.2, .96, .16)]): m.chain(pts, [.007, .011, .01, .004], 'crack', 'chest', .004)
+    for i in range(9): t = i / 8; m.cap((0, 1.1 + .72 * t, -.2 - .1 * math.sin(t * 3)), (0, 1.13 + .74 * t, -.29 - .13 * math.sin(t * 3)), .034, .006, 'nail', 'root' if i < 1 else 'chest', .02)
+    # arms like tree trunks that hang to the floor
+    m.chain([(.42, 1.68, .02), (.53, 1.42, .0), (.62, 1.16, .0)], [.155, .14, .115], 'hide', 'uarmL', .05, True); m.chain([(.62, 1.14, 0), (.645, .92, .05), (.62, .6, .15)], [.115, .15, .095], 'hide', 'larmL', .05, True); m.chain([(.66, 1.4, .1), (.65, 1.25, .115), (.7, 1.1, .1), (.73, .94, .15)], [.005, .01, .01, .004], 'crack', 'larmL', .004, True); m.ell((.62, .46, .19), (.095, .11, .1), 'hide', 'handL', .04, mir=True)
+    for z, dz in ((-.06, -.02), (.01, .0), (.08, .02)): m.chain([(.635, .39, .19 + z), (.65, .27, .23 + z + dz), (.61, .17, .29 + z + dz)], [.043, .038, .032], 'hide', 'handL', .015, True); m.chain([(.61, .17, .29 + z + dz), (.565, .1, .35 + z + dz)], [.026, .003], 'nail', 'handL', .008, True)
+    m.chain([(.55, .46, .26), (.5, .36, .31), (.49, .27, .36)], [.038, .032, .01], 'hide', 'handL', .015, True)
+    m.chain([(.2, .9, 0), (.23, .7, .05), (.24, .52, .08)], [.155, .135, .105], 'hide', 'ulegL', .05, True); m.chain([(.24, .5, .08), (.245, .32, .03), (.24, .14, -.02)], [.102, .1, .078], 'hide', 'llegL', .04, True); m.ell((.245, .06, .07), (.095, .06, .165), 'hide', 'footL', .04, mir=True); [m.cap((.245 + d, .045, .2), (.245 + d * 1.2, .015, .275), .028, .004, 'nail', 'footL', .01, True) for d in (-.055, 0, .055)]
+    # the head: low, neckless, caved in
+    m.ell((0, 1.92, .2), (.165, .175, .175), 'hide', 'head', .05); m.ell((0, 1.99, .3), (.145, .04, .06), 'hide', 'head', .03); m.ell((.155, 1.94, .17), (.035, .06, .045), 'hide', 'head', .02, mir=True)
+    m.ell((0, 1.88, .37), (.105, .115, .12), 'hole', 'head', .02, cut=True); m.ell((0, 1.9, .29), (.075, .08, .05), 'meat', 'head', .02); m.ell((.05, 1.95, .315), (.013, .013, .013), 'crack', 'head', .002); m.ell((-.042, 1.935, .32), (.008, .008, .008), 'crack', 'head', .002)
+    for i in range(15): a = -2.1 + i * .3; x, y = .105 * math.sin(a), 1.885 + .11 * math.cos(a); m.cap((x, y, .335), (x * .5, 1.885 + (y - 1.885) * .5, .36 + .012 * (i % 3)), .0155, .002, 'tooth', 'head', .005)
+    m.chain([(.12, 1.8, .24), (.1, 1.73, .33), (0, 1.71, .385)], [.055, .05, .05], 'hide', 'jaw', .03, True)
+    for i in range(9): a = -1. + i * .25; x, z = .095 * math.sin(a), .27 + .115 * math.cos(a); m.cap((x, 1.755, z), (x * .9, 1.83 + .02 * (i % 3), z), .0155, .002, 'tooth', 'jaw', .005)
+    for p, q in (((.1, 2.05, .16), (.16, 2.16, .1)), ((-.08, 2.07, .14), (-.1, 2.19, .06)), ((.02, 2.09, .1), (.03, 2.2, .03))): m.cap(p, q, .012, .012, 'rust', 'head', .003); m.ell(q, (.024, .012, .024), 'steel', 'head', .003)
+    m.blood = [(0, 1.72, .02, .09), (.0, 1.47, .1, .17), (.34, 1.45, 0, .13), (-.36, 1.4, 0, .14), (.45, 1.02, 0, .1), (-.45, 1.05, 0, .11), (.5, .56, .05, .1), (-.5, .56, .05, .1)]
+    return m, dict(voxel=.0078, tris=15000, tex=2048, tau=.025, ao=1.)
+
+def barm():
+    """First-person right arm of BUTTONS. Same bones as arm()."""
+    m = Model('barm'); metals(m); B = m.bone; B('uarm', (0, 0, -.66)); B('larm', (0, 0, -.33), 'uarm'); B('hand', (0, 0, 0), 'larm')
+    B('f1a', (.024, .002, .055), 'hand'); B('f1b', (.031, 0, .112), 'f1a'); B('f2a', (-.026, .002, .053), 'hand'); B('f2b', (-.035, 0, .108), 'f2a'); B('ta', (.034, -.006, .014), 'hand'); B('tb', (.075, -.012, .05), 'ta')
+    m.cap((0, 0, -.74), (0, 0, -.36), .016, .015, 'steel', 'uarm', .004)
+    for i in range(10): m.tor((0, 0, -.71 + i * .036), .034, .0062, 'steel', 'uarm', .001, rot=(90 + 8 * (i % 2 * 2 - 1), 0, 0))
+    m.cap((-.05, 0, -.33), (.05, 0, -.33), .034, .034, 'wood', 'larm', .003); m.cap((-.032, 0, -.33), (.032, 0, -.33), .041, .041, 'yarn', 'larm', .003)
+    for x in (-.018, .018): m.cap((x, 0, -.32), (x * .8, 0, -.01), .009, .009, 'steel', 'larm', .002)
+    m.chain([(0, .002, -.25), (0, .004, -.16), (0, .002, -.08)], [.05, .06, .046], 'fur', 'larm', .008); m.ell((.04, .045, -.15), (.03, .03, .055), 'stuff', 'larm', .008, cut=True); m.ell((-.045, .02, -.21), (.028, .03, .04), 'stuff', 'larm', .008, cut=True)
+    m.tor((0, .002, -.055), .036, .011, 'gold', 'larm', .002, rot=(90, 0, 0)); m.ell((0, 0, .03), (.044, .017, .038), 'steel', 'hand', .01)
+    def f(n, p, q, r, t): m.ell(p, .0155, 'gold', n + 'a', .002); m.chain([p, q], [.0098, .009], 'steel', n + 'a', .003); m.ell(q, .0125, 'gold', n + 'b', .002); m.chain([q, r, t], [.0088, .0065, .0009], 'needle', n + 'b', .003)
+    f('f1', (.024, .002, .058), (.031, .004, .112), (.037, -.004, .17), (.037, -.034, .235)); f('f2', (-.026, .002, .056), (-.035, .004, .108), (-.042, -.004, .165), (-.042, -.034, .228)); f('t', (.036, -.006, .016), (.075, -.012, .05), (.1, -.022, .09), (.102, -.05, .13))
+    m.blood = [(0, 0, .18, .09), (0, .04, -.03, .07)]
+    return m, dict(voxel=.0024, tris=6000, tex=1024, tau=.004, ao=.3)
+
+def gibs():
+    m=Model('gibs')
+    m.mat('meat','#3d0507','#a32423',4,.009,34,10,.14);m.mat('bone','#a8936c','#efe4c8',5,.002,30,10,.4);m.mat('gut','#7c2f38','#cf7f7e',5,.003,26,8,.1);m.mat('fur','#606060','#d0d0d0',2,.012,22,9,.8,mask=1)
+    # four chunks side by side; split at load by x
+    m.bone('g0',(0,0,0));m.bone('g1',(.6,0,0));m.bone('g2',(1.2,0,0));m.bone('g3',(1.8,0,0));m.bone('g4',(2.4,0,0));m.bone('g5',(3.0,0,0));m.bone('g6',(3.6,0,0));m.mat('eyew','#c9b9a4','#f4ece0',5,.0005,30,10,.08);m.mat('irisg','#b86a14','#e8a040',0,0,1,20,.08);m.mat('pupg','#050404','#080606',0,0,1,5,.05);m.mat('face','#a89c88','#efe6d2',5,.001,60,12,.7)
+    m.ell((0,0,0),(.1,.075,.085),'meat','g0');m.cap((-.09,.02,0),(.13,.05,.02),.018,.022,'bone','g0',.01);m.ell((.14,.05,.02),(.03,.032,.03),'bone','g0',.01);m.ell((-.03,-.03,.03),(.09,.06,.06),'fur','g0',.02)
+    for i in range(5):m.chain([(.6-.08+i*.04,.08,-.04),(.6-.09+i*.045,.02,.06),(.6-.08+i*.04,-.07,.05)],[.011,.013,.009],'bone','g1',.01)
+    m.ell((.6,0,-.02),(.11,.09,.05),'meat','g1',.02);m.cap((.5,.03,-.06),(.7,.03,-.06),.022,.022,'bone','g1',.015)
+    pts=[(1.2+math.sin(i*1.05)*.075,math.cos(i*1.7)*.035,math.cos(i*1.05)*.075) for i in range(11)];m.chain(pts,[.028]*11,'gut','g2',.006)
+    m.ell((1.8,0,0),(.07,.05,.06),'meat','g3');m.ell((1.83,.02,.02),(.04,.04,.03),'gut','g3',.02);m.ell((1.76,-.01,.02),(.035,.03,.04),'fur','g3',.015)
+    # g4 neck stump, opening upward
+    m.ell((2.4,-.012,0),(.075,.03,.07),'fur','g4',.012);m.ell((2.4,.008,0),(.064,.026,.06),'meat','g4',.012);m.cap((2.4,-.02,-.018),(2.402,.048,-.02),.02,.0225,'bone','g4',.005);m.ell((2.402,.056,-.02),(.011,.014,.011),'meat','g4',.003,cut=True)
+    for i in range(9):a=i*.698;m.chain([(2.4+math.sin(a)*.056,.005,math.cos(a)*.052),(2.4+math.sin(a)*.068,.03+.012*(i%3),math.cos(a)*.064)],[.013,.004],'meat','g4',.01)
+    m.cap((2.418,.0,.022),(2.426,.05,.034),.0095,.0085,'gut','g4',.004);m.cap((2.383,.0,.02),(2.374,.042,.03),.0075,.0065,'gut','g4',.004)
+    # g5 skull shell with face fur still on
+    m.ell((3.0,0,0),(.1,.095,.045),'fur','g5');m.ell((3.0,0,-.035),(.082,.078,.045),'meat','g5',.006,cut=True);m.ell((3.0,.0,-.006),(.088,.083,.032),'bone','g5',.004) if 0 else None;m.ell((3.02,-.03,.03),(.05,.04,.03),'face','g5',.01)
+    for i in range(7):a=i*.9;m.cap((3.0+math.cos(a)*.088,math.sin(a)*.083,-.008),(3.0+math.cos(a)*.1,math.sin(a)*.096,-.03),.013,.004,'bone','g5',.006)
+    # g6 eyeball on its nerve, and brain
+    m.ell((3.62,.03,.03),.026,'eyew','g6',.002);m.ell((3.62,.03,.0515),(.0125,.0125,.0052),'irisg','g6',.001);m.ell((3.62,.03,.0555),(.006,.006,.003),'pupg','g6',.0006);m.chain([(3.62,.03,.005),(3.6,.0,-.03),(3.56,-.02,-.05)],[.007,.005,.003],'meat','g6',.004)
+    return m,dict(voxel=.004,tris=6500,tex=1024,tau=.001,ao=.5)
+
+if __name__ == '__main__':
+    for n in sys.argv[1:]: m, o = globals()[n](); m.build(**o)
