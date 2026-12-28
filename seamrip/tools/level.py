@@ -130,8 +130,9 @@ def chair(x,y,a=0):
     for k in range(5):t=k*1.2566;tube([(T@Vector((0,0,.12)))[:],(T@Vector((.29*math.cos(t),.29*math.sin(t),.06)))[:]],.022,'dark',6)
 def panel(x,y,a,L=2.,h=1.5):T=Tr(x,y,0,a);rbox((L,.07,h),'cloth',T@Matrix.Translation((0,0,h/2+.05)),.02,1);rbox((L+.04,.09,.05),'metal',T@Matrix.Translation((0,0,h+.07)),.01,1)
 def rail(p,q,z):
+    bar='wood' if Z=='lobby' else 'metal'
     p=Vector((*p,z));q=Vector((*q,z));L=(q-p).length;n=max(1,round(L/1.3))
-    for h in(.45,.98):tube([(p+Vector((0,0,h)))[:],(q+Vector((0,0,h)))[:]],.026,'metal',6)
+    for h in(.45,.98):tube([(p+Vector((0,0,h)))[:],(q+Vector((0,0,h)))[:]],.032,bar,6)
     for i in range(n+1):c=p.lerp(q,i/n);tube([c[:],(c+Vector((0,0,.98)))[:]],.026,'metal',6)
 def deck(x0,y0,x1,y1,z,t=.22,mat='conc'):rbox((x1-x0,y1-y0,t),mat,Tr((x0+x1)/2,(y0+y1)/2,z-t/2),.02,1)
 def stairs(x,y,a,n,w=1.6,z=3.4,run=.3):
@@ -198,8 +199,8 @@ def lift(x,y,name):
 sp=lambda x,y,z=.2:[x,z,-y]
 if Z=='lobby':
     # the great hall, its side hall, the computer room round the corner, and rooms with nothing in them
-    H=9.;rm(-18,-26,18,11,H,'conc','wains','dark');[rm(x-1.5,10.9,x+1.5,12.6,2.6,'conc',None,'conc','conc',z0=3.4) for x in(-4.6,4.6)];rm(-4,-2.5,4,6.5,3,'conc',None,'dark','conc',z0=H-.2)
-    rm(-40,-24,-18.7,-8.6,6.8,'conc','wains','dark');rm(-18.9,-19.4,-17.9,-9.6,3.02,'conc',None);rm(-18.9,-23.8,-17.9,-20.1,2.7,'conc',None,'conc','conc',z0=3.4)
+    H=6.6;rm(-18,-26,18,11,H,'wall','wains','dark');[rm(x-1.5,10.9,x+1.5,12.6,2.6,'conc',None,'conc','conc',z0=3.4) for x in(-4.6,4.6)];rm(-4,-2.5,4,6.5,3,'conc',None,'dark','conc',z0=H-.2)
+    rm(-34,-24,-18.7,-8.6,6.2,'wall','wains','dark');rm(-18.9,-23.8,-17.9,-9.6,6.2,'wall',None) # wide open to the great hall
     def way(x,y,ax,z=0.,w=2.4,h=2.6,L=1.):
         """a doorway with its steel frame, on either floor"""
         (rm(x-L/2,y-w/2,x+L/2,y+w/2,h,'conc',None,'conc','floor',z0=z) if ax=='x' else rm(x-w/2,y-L/2,x+w/2,y+L/2,h,'conc',None,'conc','floor',z0=z));T=Tr(x,y,z,90 if ax=='x' else 0)
@@ -210,43 +211,46 @@ if Z=='lobby':
     # empty rooms: three to the right, three behind, one at the end of the side hall, and four upstairs
     for y,c in((-20,COOL),(-9.5,GREEN),(1.5,COOL)):way(18.4,y,'x');empty(18.7,y-4.4,29,y+4.4,3.1,c=c)
     for x,c in((-11.5,COOL),(0,RED),(11.5,COOL)):way(x,-26.4,'y');empty(x-5,-36,x+5,-26.7,3.1,c=c)
-    way(-40.4,-16,'x');empty(-50,-21,-40.7,-11)
+    way(-34.4,-16,'x');empty(-44,-21,-34.7,-11)
     for y,c in((-15,COOL),(-2,WARM)):way(18.4,y,'x',3.4);empty(18.7,y-4.6,28,y+4.6,3.,3.4,c)
     for x,c in((-8,GREEN),(8,COOL)):way(x,-26.4,'y',3.4);empty(x-6,-34,x+6,-26.7,3.,3.4,c)
     # the computer room. OX,OY turn its plan round, so its front wall looks away from the tree
-    OX=lambda x:-28-x
+    OX=lambda x:-25.6-x
     OY=lambda y:-17.4-y
     TO=lambda x,y,z,a=0:Tr(OX(x),OY(y),z,a+180)
     def ro(x0,y0,x1,y1,*a,**k):rm(OX(x1),OY(y1),OX(x0),OY(y0),*a,**k)
-    ro(-8.5,-20,8.5,-9.4,3.5,'wall',None);ro(-1.5,-9.6,1.5,-8.7,2.7,'conc',None)
+    ro(-6.8,-20,6.8,-9.4,3.5,'wall',None);ro(-1.5,-9.6,1.5,-8.7,2.7,'conc',None)
     for q in(-1,1):rbox((.12,.7,2.7),'dark',TO(q*1.5,-9.1,1.35),.02,1)
     rbox((3.24,.7,.14),'dark',TO(0,-9.1,2.7),.02,1)
-    for x in(-4.95,4.95): # two open windows, no glass: climb straight through
-        ro(x-2.5,-9.6,x+2.5,-8.7,2.35,'wall',None,'wall','wall',z0=.7)
+    for x in(-4.3,4.3): # two open windows, no glass: climb straight through
+        ro(x-1.85,-9.6,x+1.85,-8.7,2.35,'wall',None,'wall','wall',z0=.7)
         for y in(-9.42,-8.82):
-            for q in(-1,1):rbox((.12,.09,2.59),'metal',TO(x+q*2.55,y,1.875),.012,1)
-            for z in(.645,3.105):rbox((5.22,.09,.12),'metal',TO(x,y,z),.012,1)
-    for x0,x1,y in((-8.5,-1.62,-9.42),(1.62,8.5,-9.42),(-8.5,8.5,-19.98)):rbox((x1-x0,.05,.13),'dark',TO((x0+x1)/2,y,.065),.008,1);rbox((x1-x0,.05,.07),'metal',TO((x0+x1)/2,y,3.46),.008,1)
-    for x in(-8.48,8.48):rbox((.05,10.6,.13),'dark',TO(x,-14.7,.065),.008,1);rbox((.05,10.6,.07),'metal',TO(x,-14.7,3.46),.008,1)
-    T=TO(-7.9,-13.2,0,90);rbox((3.2,1.16,.05),'wall',T@Matrix.Translation((0,0,.74)),.012,2);rbox((3.14,1.1,.05),'metal',T@Matrix.Translation((0,0,.695)),.008,1)
+            for q in(-1,1):rbox((.12,.09,2.59),'metal',TO(x+q*1.9,y,1.875),.012,1)
+            for z in(.645,3.105):rbox((3.92,.09,.12),'metal',TO(x,y,z),.012,1)
+    for x0,x1,y in((-6.8,-1.62,-9.42),(1.62,6.8,-9.42),(-6.8,6.8,-19.98)):rbox((x1-x0,.05,.13),'dark',TO((x0+x1)/2,y,.065),.008,1);rbox((x1-x0,.05,.07),'metal',TO((x0+x1)/2,y,3.46),.008,1)
+    for x in(-6.78,6.78):rbox((.05,10.6,.13),'dark',TO(x,-14.7,.065),.008,1);rbox((.05,10.6,.07),'metal',TO(x,-14.7,3.46),.008,1)
+    T=TO(-6.2,-13.2,0,90);rbox((3.2,1.16,.05),'wall',T@Matrix.Translation((0,0,.74)),.012,2);rbox((3.14,1.1,.05),'metal',T@Matrix.Translation((0,0,.695)),.008,1)
     rbox((.62,1.06,.67),'metal',T@Matrix.Translation((-1.24,0,.335)),.012,1);rbox((.05,1.06,.67),'metal',T@Matrix.Translation((1.53,0,.335)),.01,1);rbox((2.5,.03,.4),'metal',T@Matrix.Translation((.3,.5,.47)),.006,1)
     for k in range(3):rbox((.57,.02,.195),'metal',T@Matrix.Translation((-1.24,-.535,.12+k*.215)),.01,1);rbox((.18,.022,.02),'dark',T@Matrix.Translation((-1.24,-.552,.17+k*.215)),.004,1)
     # the black office chair, in front of the desk and facing it
-    T=TO(-6.82,-12.45,0,-90);rbox((.52,.5,.09),'dark',T@Matrix.Translation((0,0,.5)),.04,3);rbox((.46,.07,.62),'dark',T@Matrix.Translation((0,.29,.98))@Rx(-7),.03,3);rbox((.09,.03,.42),'dark',T@Matrix.Translation((0,.29,.66)),.01,1);rbox((.09,.2,.03),'dark',T@Matrix.Translation((0,.2,.45)),.01,1);lathe([(.034,.12),(.034,.3),(.022,.3),(.022,.46)],'dark',T,12)
+    T=TO(-5.12,-12.45,0,-90);rbox((.52,.5,.09),'dark',T@Matrix.Translation((0,0,.5)),.04,3);rbox((.46,.07,.62),'dark',T@Matrix.Translation((0,.29,.98))@Rx(-7),.03,3);rbox((.09,.03,.42),'dark',T@Matrix.Translation((0,.29,.66)),.01,1);rbox((.09,.2,.03),'dark',T@Matrix.Translation((0,.2,.45)),.01,1);lathe([(.034,.12),(.034,.3),(.022,.3),(.022,.46)],'dark',T,12)
     for q in(-1,1):rbox((.05,.27,.035),'dark',T@Matrix.Translation((q*.3,.02,.72)),.014,2);rbox((.03,.05,.24),'dark',T@Matrix.Translation((q*.3,.1,.6)),.008,1);rbox((.08,.05,.03),'dark',T@Matrix.Translation((q*.27,.1,.49)),.008,1)
     for k in range(5):t=k*1.2566+.3;c,s_=math.cos(t),math.sin(t);tube([(T@Vector((0,0,.14)))[:],(T@Vector((.32*c,.32*s_,.085)))[:]],[.034,.022],'dark',7);tube([(T@Vector((.32*c-.022*s_,.32*s_+.022*c,.034)))[:],(T@Vector((.32*c+.022*s_,.32*s_-.022*c,.034)))[:]],.034,'dark',10)
-    lamp((OX(-8.3),OY(-13.75),1.5),WARM,7,.07)
-    for x in(-5,0,5):
+    lamp((OX(-6.6),OY(-13.75),1.5),WARM,7,.07)
+    for x in(-4,0,4):
         for y in(-12.4,-17.):tl(OX(x),OY(y),3.46,COOL,64,90)
     # wide balconies all the way round, tiled underneath
     def gallery(x0,y0,x1,y1):deck(x0,y0,x1,y1,3.4,.2);rbox((x1-x0-.1,y1-y0-.1,.05),'ceil',Tr((x0+x1)/2,(y0+y1)/2,3.17),.005,1)
-    gallery(-18,-26,-13,11);gallery(13,-26,18,11);gallery(-13,-26,13,-21.5);gallery(-13,8.8,13,11);gallery(-40,-24,-18.4,-19.6)
+    gallery(-18,-26,-13,11);gallery(13,-26,18,11);gallery(-13,-26,13,-21.5);gallery(-13,8.8,13,11);gallery(-34,-24,-17.95,-19.6)
+    def fascia(a,b):ribbed((*a,3.19),(*b,3.19),.46,.12,step=.09,dep=.035) # pressed-metal edge under every railing
+    for s in(-1,1):fascia((s*13,-21.5),(s*13,-7.25));fascia((s*13,-4.55),(s*13,8.8));fascia((s*6.4,8.8),(s*13,8.8))
+    fascia((-13,-21.5),(13,-21.5));fascia((-2.8,8.8),(2.8,8.8));fascia((-34,-19.6),(-18,-19.6))
     for s in(-1,1):
         rail((s*13,-21.5),(s*13,-7.2),3.4);rail((s*13,-4.6),(s*13,8.8),3.4);rail((s*13,8.8),(s*6.35,8.8),3.4)
         # the big side stairs, with a landing that joins the balcony
         stairs(s*11.2,-12.6,0,15,3.4,3.4,.36);deck(min(s*9.5,s*13),-7.22,max(s*9.5,s*13),-4.6,3.4,.24);rail((s*9.5,-7.2),(s*9.5,-4.6),3.4);rail((s*9.5,-4.6),(s*13,-4.6),3.4)
         for x,y in((9.8,-4.9),(12.7,-4.9)):pillar(s*x,y,3.3,.34)
-    rail((-13,-21.5),(13,-21.5),3.4);rail((-2.85,8.8),(2.85,8.8),3.4);rail((-40,-19.6),(-18.8,-19.6),3.4)
+    rail((-13,-21.5),(13,-21.5),3.4);rail((-2.85,8.8),(2.85,8.8),3.4);rail((-34,-19.6),(-18,-19.6),3.4);rail((-18,-19.6),(-18,-9.6),3.4)
     for x in(-4.6,4.6): # the way up to the monsters: one broad stair for each opening
         stairs(x,4.12,0,13,3.5,3.4,.36);T=Tr(x,11.,3.4)
         for q in(-1,1):rbox((.14,.4,2.6),'dark',T@Matrix.Translation((q*1.5,0,1.3)),.02,1)
@@ -254,32 +258,32 @@ if Z=='lobby':
     for s in(-1,1):
         for y in(-20.9,-15.4,-1.6,4.2):pillar(s*12.45,y,H,.95)
     for x in(-6,6):pillar(x,-20.95,H,.95)
-    for x in(-34.5,-28,-21.5):pillar(x,-19.05,6.8,.8)
+    for x in(-30.6,-20.6):pillar(x,-19.05,6.2,.8)
     # dark roof: deep girders both ways, with ducts and pipes slung under them
     for y in(-22,-16.5,-11,-5.5,8.8):rbox((36,.34,.62),'dark',Tr(0,y,H-.31),.02,1);rbox((36,.62,.07),'dark',Tr(0,y,H-.64),.01,1)
     for x in(-9,9):rbox((.3,37,.5),'dark',Tr(x,-7.5,H-.25),.02,1)
-    for y in(-22,-15.5,-10.4):rbox((21.2,.3,.5),'dark',Tr(-29.4,y,6.55),.02,1)
+    for y in(-22,-15.5,-10.4):rbox((15.2,.3,.5),'dark',Tr(-26.35,y,5.95),.02,1)
     for s in(-1,1):
         ribbed((s*13.5,-25.8,2.82),(s*13.5,10.8,2.82),.5,.34);bundle((s*14.3,-25.8,2.98),(s*14.3,10.8,2.98),(.1,.07),((-.12,0,'metal'),(.12,.02,'dark')),.14)
-        ribbed((s*7.1,-25.8,8.0),(s*7.1,10.8,8.0),.6,.5);bundle((s*10.6,-25.8,7.7),(s*10.6,10.8,7.7),(.19,.12,.12),((0,0,'metal'),(.38,.05,'dark'),(-.36,.05,'metal')),.9)
-    ribbed((-12.4,-21.95,2.82),(12.4,-21.95,2.82),.5,.34);ribbed((-39.8,-20.1,2.82),(-19,-20.1,2.82),.5,.34);ribbed((-39.8,-13.2,5.95),(-19,-13.2,5.95),.6,.5);bundle((-39.8,-11.2,6.),(-19,-11.2,6.),(.17,.11),((0,0,'metal'),(.34,.04,'red')),.5)
+        ribbed((s*7.1,-25.8,H-.93),(s*7.1,10.8,H-.93),.5,.5);bundle((s*10.6,-25.8,H-1.),(s*10.6,10.8,H-1.),(.19,.12,.12),((0,0,'metal'),(.38,.05,'dark'),(-.36,.05,'metal')),.9)
+    ribbed((-12.4,-21.95,2.82),(12.4,-21.95,2.82),.5,.34);ribbed((-33.8,-20.1,2.82),(-19,-20.1,2.82),.5,.34);ribbed((-33.8,-13.2,5.4),(-19,-13.2,5.4),.5,.5);bundle((-33.8,-11.9,5.4),(-19,-11.9,5.4),(.17,.11),((0,0,'metal'),(.34,.04,'red')),.5)
     ribbed((-2.8,8.62,2.86),(2.8,8.62,2.86),.42,.26)
     # lights: cold strips high up, red and green under the balconies
-    for x,y,c in((-6,-19,COOL),(6,-19,COOL),(0,-13.7,COOL),(-9.6,-8.2,COOL),(9.6,-8.2,COOL),(-9,2,COOL),(9,2,COOL),(-6,9.8,RED),(6,9.8,GREEN),(0,-7,COOL)):tl(x,y,H-.72,c,300 if c==COOL else 260,L=2.2)
+    for x,y,c in((-6,-19,COOL),(6,-19,COOL),(0,-13.7,COOL),(-9.6,-8.2,COOL),(9.6,-8.2,COOL),(-9,2,COOL),(9,2,COOL),(-6,9.8,RED),(6,9.8,GREEN),(0,-7,COOL)):tl(x,y,H-.72,c,215 if c==COOL else 230,L=2.2)
     for s,cs in((-1,(GREEN,COOL,RED,COOL,GREEN)),(1,(RED,COOL,GREEN,COOL,RED))):
         for y,c in zip((-23.,-16,-9,-2,6),cs):tl(s*16.2,y,3.13,c,52 if c==COOL else 95,90)
         for y,c in((-19,COOL),(-6,GREEN if s>0 else RED),(6,COOL)):tl(s*15.6,y,H-.04,c,120,90)
     for x,c in((-8,COOL),(0,RED),(8,GREEN)):tl(x,-24,3.13,c,46);tl(x,9.9,3.13,COOL,34)
-    for x,c in((-37,GREEN),(-31.2,RED),(-25,GREEN),(-20.6,RED)):tl(x,-21.8,3.13,c,54)
-    for x in(-36,-29,-22):tl(x,-14.6,6.76,COOL,130)
-    for x in(-34,-24):tl(x,-22,6.76,RED if x<-30 else GREEN,70)
+    for x,c in((-31,GREEN),(-26,RED),(-21.5,GREEN)):tl(x,-21.8,3.13,c,54)
+    for x in(-30,-22):tl(x,-14.6,6.16,COOL,120)
+    for x in(-30,-22):tl(x,-22,6.16,RED if x<-25 else GREEN,80)
     lamp((0,2,H+2.4),MOON,620,1.6)
     rack(-9.6,10.45,0);rack(9.6,10.45,0);barrel(2.0,10.4);barrel(1.3,10.45,'green')
-    marks.update(spawn=[sp(-28,-1.)],yaw=math.pi,pc=[OX(-8.03),.765,-OY(-13.75)],pcr=-math.pi/2,lampAt=[OX(-8.06),.765,-OY(-13.02)],tree=[0,.25,-2],hole=[0,H+.5,-2,4,4.5],mon=[],wreaths=[],stockings=[]);LS=(3072,2048)
-if Z=='den': # what is past the two openings: halls and rooms that go on and on, with the big tree somewhere in the middle. The game hangs it at (0, 3.4, -34)
-    C=8.;gx=lambda i:i*C;gy=lambda j:-15+C*j;TR=(-19.,-2.2,19.,28.2);plan=[]   # plan = (x0,y0,x1,y1,h,wall,wains,ceil,floor,wh), later ones win the colours
-    cell=lambda i,j:abs(i)<=5 and 0<=j<=8 and not(abs(i)<=2 and 2<=j<=5) and (i,j)!=(0,0)
-    cells=[(i,j) for j in range(9) for i in range(-5,6) if cell(i,j)];edges=[((i,j),(i+a,j+b)) for i,j in cells for a,b in((1,0),(0,1)) if cell(i+a,j+b)]
+    marks.update(spawn=[sp(-25.6,-1.)],yaw=math.pi,pc=[OX(-6.33),.765,-OY(-13.75)],pcr=-math.pi/2,lampAt=[OX(-6.36),.765,-OY(-13.02)],tree=[0,.25,-2],hole=[0,H+.5,-2,4,4.5],mon=[],wreaths=[],stockings=[]);LS=(3072,2048)
+if Z=='den': # what is past the two openings: a small maze of low passages and rooms, with the big tree in the middle. The game hangs it at (0, 3.4, -34)
+    C=5.2;gx=lambda i:i*C;gy=lambda j:-15+C*j;TR=(-7.,-6.4,7.,7.6);plan=[]   # plan = (x0,y0,x1,y1,h,wall,wains,ceil,floor,wh), later ones win the colours
+    cell=lambda i,j:abs(i)<=4 and 0<=j<=6 and not(abs(i)<=1 and 2<=j<=4) and (i,j)!=(0,0)
+    cells=[(i,j) for j in range(7) for i in range(-4,5) if cell(i,j)];edges=[((i,j),(i+a,j+b)) for i,j in cells for a,b in((1,0),(0,1)) if cell(i+a,j+b)]
     rnd.shuffle(edges);par={c:c for c in cells}
     def root(c):
         while par[c]!=c:c=par[c]
@@ -287,31 +291,32 @@ if Z=='den': # what is past the two openings: halls and rooms that go on and on,
     link=[]
     for a,b in edges:
         if root(a)!=root(b):par[root(a)]=root(b);link.append((a,b))
-        elif rnd.random()<.42:link.append((a,b))
+        elif rnd.random()<.2:link.append((a,b))
     LK=('conc','wains','ceil','floor')
     for (a,b),(c,d) in link:
-        w=rnd.choice([2.4,2.6,3.,3.8]);h=rnd.choice([4.8,4.8,5.,5.2]);x0,x1=sorted((gx(a),gx(c)));y0,y1=sorted((gy(b),gy(d)))
-        plan.append((x0-w/2,y0-w/2,x1+w/2,y1+w/2,h,*rnd.choice([LK,('wall','red','ceil','floor'),('wall','wains','ceil','floor'),('brick','brick','metal','conc')]),1.15))
-    kind={};done=set();big=[]
+        w=rnd.choice([2.2,2.4,2.6]);h=3.3;x0,x1=sorted((gx(a),gx(c)));y0,y1=sorted((gy(b),gy(d)))
+        plan.append((x0-w/2,y0-w/2,x1+w/2,y1+w/2,h,*rnd.choice([LK,('wall','wains','ceil','floor'),('wall','wains','ceil','floor'),('wall','red','ceil','floor')]),1.15))
+    kind={};done=set();big=[];half={}
     for i,j in cells:
         if (i,j) in done or j==0:continue
-        if rnd.random()<.2 and all(cell(i+a,j+b) and (i+a,j+b) not in done for a in(0,1) for b in(0,1)): # four cells knocked into one hall
-            done|={(i+a,j+b) for a in(0,1) for b in(0,1)};big.append((i,j));h=rnd.choice([7.,7.6,8.2]);plan.append((gx(i)-3.4,gy(j)-3.4,gx(i+1)+3.4,gy(j+1)+3.4,h,*rnd.choice([('conc','wains','conc','conc'),('brick','brick','metal','conc'),('wall','red','ceil','floor')]),1.5))
-            for a in(.0,1.):
-                for b in(0.,1.):pillar(gx(i)+a*C,gy(j)+b*C,h,.7)
-            kind.update({(i+a,j+b):('hall',h) for a in(0,1) for b in(0,1)});continue
-        if rnd.random()<.62:
-            hw,hd=rnd.uniform(2.3,3.7),rnd.uniform(2.3,3.7);h=rnd.choice([5.3,5.5,5.8,6.4]);kind[i,j]=('room',h);plan.append((gx(i)-hw,gy(j)-hd,gx(i)+hw,gy(j)+hd,h,*rnd.choice([('conc','wains','ceil','floor'),('wall','wains','ceil','floor'),('wall','red','ceil','floor'),('brick','green','metal','conc'),('brick','brick','conc','conc'),('conc','conc','metal','conc')]),rnd.choice([1.15,1.4,1.6])))
-        else:kind[i,j]=('pass',4.8)
+        if rnd.random()<.5:
+            hw,hd=rnd.uniform(1.75,2.2),rnd.uniform(1.75,2.2);h=3.6;kind[i,j]=('room',h);half[i,j]=(hw,hd);plan.append((gx(i)-hw,gy(j)-hd,gx(i)+hw,gy(j)+hd,h,*rnd.choice([('wall','wains','ceil','floor'),('wall','wains','ceil','floor'),('conc','wains','ceil','floor')]),1.3))
+        else:kind[i,j]=('pass',3.3)
     for k in(-1,1):
-        plan.append((min(k*1.3,k*11.4),-20.,max(k*1.3,k*11.4),-11.4,5.6,'conc','wains','ceil','floor',1.15));kind[k,0]=('room',5.6);plan.append((k*4.6-1.5,-21.4,k*4.6+1.5,-19.9,2.6,'conc',None,'conc','conc',0));frame(k*4.6,-19.98,3.,2.6,'y',.3)
-    for i in range(-5,6):
-        if abs(i)>1:h=rnd.choice([5.3,5.7]);kind[i,0]=('room',h);plan.append((gx(i)-3.3,gy(0)-3,gx(i)+3.3,gy(0)+3,h,'wall','wains','ceil','floor',1.15))
+        plan.append((min(k*1.3,k*8.),-20.,max(k*1.3,k*8.),-12.4,3.6,'wall','wains','ceil','floor',1.3));kind[k,0]=('room',3.6);plan.append((k*4.6-1.5,-21.4,k*4.6+1.5,-19.9,2.6,'conc',None,'conc','conc',0));frame(k*4.6,-19.98,3.,2.6,'y',.3)
+    for i in range(-4,5):
+        if abs(i)>1:kind[i,0]=('room',3.6);half[i,0]=(2.1,2.1);plan.append((gx(i)-2.1,gy(0)-2.1,gx(i)+2.1,gy(0)+2.1,3.6,'wall','wains','ceil','floor',1.3))
+    # a dark steel doorway with a lintel wherever a passage meets a room
+    for (a,b),(c,d) in link:
+        for p,q in(((a,b),(c,d)),((c,d),(a,b))):
+            if p not in half:continue
+            dx,dy=q[0]-p[0],q[1]-p[1];x=gx(p[0])+dx*(half[p][0]+.12);y=gy(p[1])+dy*(half[p][1]+.12);T=Tr(x,y,0,0 if dy else 90)
+            for t in(-1,1):rbox((.24,.3,2.72),'dark',T@Matrix.Translation((t*1.2,0,1.36)),.02,1)
+            rbox((2.64,.3,.24),'dark',T@Matrix.Translation((0,0,2.72)),.02,1);rbox((2.64,.22,.56),'wall',T@Matrix.Translation((0,0,3.08)),.01,1)
     # ways into the tree's room, on every side
-    for x,y0,y1 in((-10,-7,-1),(9,-7,-1),(0,27,34),(-13,27,34),(14,27,34)):plan.append((x-1.8,y0,x+1.8,y1,4.8,'conc','wains','conc','conc',1.15));frame(x,-2.2 if y0<0 else 28.2,3.6,4.8,'y',.4)
-    for s_ in(-1,1):
-        for y in(3,22):plan.append((min(s_*18,s_*24),y-1.8,max(s_*18,s_*24),y+1.8,4.8,'conc','wains','conc','conc',1.15));frame(s_*19.,y,3.6,4.8,'x',.4)
-    plan.append((*TR,18.,'brick','wains','conc','conc',1.7))
+    for x,y0,y1 in((-5.2,-9.8,-6),(5.2,-9.8,-6),(0,7,11.)):plan.append((x-1.4,y0,x+1.4,y1,3.3,'conc','wains','conc','conc',1.3));frame(x,-6.4 if y0<0 else 7.6,2.8,3.3,'y',.4)
+    for s_ in(-1,1):plan.append((min(s_*6.6,s_*10.4),-.8,max(s_*6.6,s_*10.4),2.,3.3,'conc','wains','conc','conc',1.3));frame(s_*7.,.6,2.8,3.3,'x',.4)
+    plan.append((*TR,12.6,'conc','wains','dark','conc',1.3))
     # the shell: overlapping rooms melted together on their own grid
     xs=sorted({round(v,3) for p in plan for v in(p[0],p[2])});ys=sorted({round(v,3) for p in plan for v in(p[1],p[3])});nx,ny=len(xs)-1,len(ys)-1;G=[[None]*ny for _ in range(nx)]
     import bisect
@@ -364,21 +369,17 @@ if Z=='den': # what is past the two openings: halls and rooms that go on and on,
     # lights: some rooms bright, some coloured, some with a dead fitting hanging down
     for (i,j),(k,h) in sorted(kind.items()):
         x,y=gx(i),gy(j)
-        if (i,j)in((-1,0),(1,0)):x=i*5.6;tl(x,-16,5.56,COOL,105);tl(x+i*2.6,-13,5.56,GREEN if i<0 else RED,58);continue
-        c=rnd.choice([COOL,COOL,COOL,WARM,RED,GREEN]);on=rnd.random()<.8;e={'hall':240,'room':92,'pass':64}[k];dx,dy=(0,0) if k!='hall' else (rnd.uniform(-1.6,1.6),rnd.uniform(-1.6,1.6));tl(x+dx+(1.3 if k=='hall' else 0),y+dy,h-.04,c,e,rnd.choice([0,90]),on=on)
+        if (i,j)in((-1,0),(1,0)):x=i*4.6;tl(x,-17,3.56,COOL,62);tl(x+i*1.9,-13.6,3.56,GREEN if i<0 else RED,40);continue
+        c=rnd.choice([COOL,COOL,COOL,WARM,RED,GREEN]);on=rnd.random()<.8;e={'hall':240,'room':44,'pass':34}[k];dx,dy=(0,0) if k!='hall' else (rnd.uniform(-1.6,1.6),rnd.uniform(-1.6,1.6));tl(x+dx+(1.3 if k=='hall' else 0),y+dy,h-.04,c,e,rnd.choice([0,90]),on=on)
     for (i,j) in big:h=kind[i,j][1];duct([(gx(i)-3.2,gy(j)+4,h-.45),(gx(i)+C+3.2,gy(j)+4,h-.45)],.5);pipe([(gx(i)-3.3,gy(j)-3.3,0),(gx(i)-3.3,gy(j)-3.3,h-.3),(gx(i)+C+3.3,gy(j)-3.3,h-.3)],.07,'red')
     # the tree's room: tall, cold, and empty
-    for x in(-18.75,18.75):
-        for y in(-2,8,17,28):rbox((.5,.7,17.9),'conc',Tr(x,y,8.95),.05,1)
-    for y in(-1.95,27.95):
-        for x in(-6.2,5.2):rbox((.7,.5,17.9),'conc',Tr(x,y,8.95),.05,1)
-    for y in(3,13,23):rbox((38,.6,.6),'dark',Tr(0,y,17.6),.04,1)
-    for x in(-13,13):
-        for y in(3,13,23):
-            c=RED if (x,y)==(13,3) else GREEN if (x,y)==(-13,23) else COOL;tube([(x,y,17.8),(x,y,9.6)],.012,'metal',4);tl(x,y,9.6,c,360 if c==COOL else 260,90,L=2.2)
-    lamp((0,3,16.4),MOON,1500,1.6);lamp((3.2,8.5,13.2),WARM,150,.5);lamp((-3.4,9,12.6),(1.,.97,.9),130,.5);lamp((-6,7,2.6),WARM,40,.4);lamp((6,19,2.6),WARM,40,.4)
+    for x in(-6.8,6.8):
+        for y in(-5.6,-2.4,3.6,6.8):rbox((.4,.5,12.5),'conc',Tr(x,y,6.25),.04,1)
+    for y in(-3,.6,4.2):rbox((14,.4,.5),'dark',Tr(0,y,12.3),.03,1)
+    for x,y,c in((-5,-3.4,COOL),(5,-3.4,RED),(-5,4.8,GREEN),(5,4.8,COOL)):tube([(x,y,12.5),(x,y,6.6)],.012,'metal',4);tl(x,y,6.6,c,130 if c==COOL else 110,90,L=1.6)
+    lamp((0,-4.6,10.6),MOON,300,1.);lamp((3.2,-1.,10.8),WARM,60,.4);lamp((-2.6,-3.6,1.6),WARM,16,.3);lamp((2.6,4.6,1.6),WARM,16,.3)
     fr=lambda i,j:sp(gx(i),gy(j),0)
-    marks.update(spawn=[sp(-6,-15)],mon=[fr(0,7),fr(-5,4),fr(5,3),fr(-4,8),fr(4,7)],tree=[0,.3,-13],room=[-19,-28.2,19,2.2],ext=52);LS=(3072,2048)
+    marks.update(spawn=[sp(-5,-15)],mon=[fr(0,6),fr(-4,4),fr(4,3),fr(-3,6),fr(3,5)],tree=[0,.0,-.6],room=[-7,-7.6,7,6.4],ext=30);LS=(3072,2048)
 if Z=='mill':
     # five big rooms on a cross, four corner rooms, one ring of corridors
     rm(-9,-8,9,8,7.5,'conc','wains','conc');rm(-3,-3,3,3,3,'conc',None,'dark','conc',z0=7.3)
@@ -541,8 +542,8 @@ for o,size,tag in((arch,LS[0],'a'),(prop,LS[1],'p')):
     bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=6,use_clear=True,target='IMAGE_TEXTURES')
     px=np.array(im.pixels[:],np.float32).reshape(size,size,4)[::-1,:,:3]
     ok=(px.sum(2)>1e-6).astype(np.float32);from scipy.ndimage import gaussian_filter,median_filter
-    for c in range(3):px[...,c]=np.where(ok>0,median_filter(px[...,c],3),px[...,c])
-    s=.8;w=gaussian_filter(ok,s)+1e-5;px=np.stack([gaussian_filter(px[...,c]*ok,s)/w for c in range(3)],-1)
+    for c in range(3):px[...,c]=np.where(ok>0,median_filter(px[...,c],5),px[...,c])
+    s=1.2;w=gaussian_filter(ok,s)+1e-5;px=np.stack([gaussian_filter(px[...,c]*ok,s)/w for c in range(3)],-1)
     K=5.;v=np.clip(px/K,0,1);v=np.where(v<.0031308,v*12.92,1.055*np.maximum(v,1e-9)**(1/2.4)-.055)
     Image.fromarray((v*255+.5).astype(np.uint8)).save(f'{OUT}/{Z}_lm{tag}.webp',quality=93)
     # export

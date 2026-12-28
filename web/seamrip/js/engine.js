@@ -49,7 +49,7 @@ export function makeEnv(renderer) {
 }
 // The world uses cheap baked light on plain Lambert materials, so a headset can hold its full frame rate.
 const PAINT = { wains: 0x9aa4aa, red: 0xa8322c, green: 0x3f8060, beige: 0xcdbf9d, card: 0xb98a58, cloth: 0x8a8398, yarn: 0xb82a32, dark: 0x6a6c72 };
-const EMI = { eWhite: 0xe4f4ff, eWarm: 0xffc070, eRed: 0xff2a18, eGreen: 0x4dff96, eBlue: 0x70a8ff };
+const EMI = { eWhite: 0xe4f4ff, eWarm: 0xffc070, eRed: 0xff4a62, eGreen: 0x4dff96, eBlue: 0x70a8ff };
 const BAKE = 5 * Math.PI;
 // Age on every wall and floor: R stains, G cracks, B grit, A water running down. One small tiling texture made at start-up
 const WORN = new Set(['conc', 'wall', 'wains', 'red', 'green', 'beige', 'brick', 'ceil', 'floor']); let wear;
@@ -67,23 +67,31 @@ function wearTex() {
 }
 // swept and freshly painted: the chips, pits and streaks in the texture are blurred away, floor joints stay
 const tidy = n => `vec3 tidy = vec3(1.); { vec3 t0 = max(texture2D(map, vMapUv).rgb, vec3(.02)), t1 = texture2D(map, vMapUv, 9.).rgb; tidy = mix(t0, t1, ${n === 'floor' || n === 'ceil' ? '.35' : n === 'conc' ? '.86' : '.94'}) / t0; }`;
+const tiles = (col, more) => `{ vec3 nn = normalize(cross(dFdx(vW), dFdy(vW))); float up = step(abs(nn.y), .4), u = abs(nn.x) > abs(nn.z) ? vW.z : vW.x; // square wall tiles on the pillars and the lower walls
+      ${more}
+      vec2 g = vec2(u, vW.y) / .19, c = abs(fract(g) - .5), w = fwidth(g); float line = max(smoothstep(.47 - w.x, .47 + w.x, c.x), smoothstep(.47 - w.y, .47 + w.y, c.y)) * (1. - smoothstep(.25, .8, max(w.x, w.y))), id = fract(sin(dot(floor(g), vec2(12.99, 78.23))) * 43758.5), a = texture2D(uWear, vec2(u, vW.y) * .3).r;
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(${col}) * (.9 + .12 * id) * (.78 + .34 * a), vec3(.13, .14, .16), line * .8), up); }`;
 function scrub(s, n) {
-  const fl = n === 'floor'; if (fl) { s.uniforms.uWear = { value: wearTex() }; s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;'); }
-  s.fragmentShader = (fl ? 'uniform sampler2D uWear; varying vec3 vW;\n' : '') + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n { ${tidy(n)} diffuseColor.rgb *= tidy; }
+  const fl = n === 'floor', tl = n === 'wains' || n === 'conc'; if (fl || tl) { s.uniforms.uWear = { value: wearTex() }; s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;'); }
+  s.fragmentShader = (fl || tl ? 'uniform sampler2D uWear; varying vec3 vW;\n' : '') + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n { ${tidy(n)} diffuseColor.rgb *= tidy; }
     ${fl ? `{ vec2 q = vW.xz; float r = length((q - vec2(0., -2.)) * vec2(1., 1.15)), a = texture2D(uWear, q * .11 + .4).r, b = texture2D(uWear, q * .47).r, f = texture2D(uWear, q * 2.3).b; // a light dusting of snow under the hole in the roof, flat on the tiles
-      float s = smoothstep(.5, .62, a * .5 + b * .38 + f * .12 + .34 * (1. - r / 3.4)) * smoothstep(4.6, 2.6, r) * step(vW.y, .05); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .86, .93) * (.86 + f * .22), s * (.78 + .2 * b)); }` : ''}`);
+float hall = max(step(abs(q.x), 18.) * step(-11., q.y) * step(q.y, 26.), step(-34.1, q.x) * step(q.x, -17.9) * step(8.7, q.y) * step(q.y, 24.)) * step(vW.y, .05), n = a * .55 + b * .33 + f * .12; // the great hall: old tan floor showing through trodden snow
+      vec3 tan_ = vec3(.66, .57, .455) * (.62 + .5 * b) * (.9 + .2 * f); diffuseColor.rgb = mix(diffuseColor.rgb, tan_ * (.35 + .65 * dot(diffuseColor.rgb, vec3(.33)) / .5), hall * .8);
+      float s = max(smoothstep(.5, .56, n + .34 * (1. - r / 3.4)) * smoothstep(4.6, 2.6, r) * step(vW.y, .05), smoothstep(.45, .50, n) * hall); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72, .77, .85) * (.8 + f * .3), s * (.78 + .2 * b)); }` : ''}
+    ${n === 'wall' ? 'diffuseColor.rgb *= vec3(1.03, 1., .945);' : ''}
+    ${tl ? tiles(n === 'conc' ? '.62, .64, .66' : '.44, .47, .50', n === 'conc' ? `float st = step(9.2, abs(vW.x)) * step(abs(vW.x), 13.) * step(4.4, vW.z) * step(vW.z, 13.) + step(abs(vW.x), 6.8) * step(vW.z, -3.9); up *= step(vW.y, 2.86) * (1. - min(st, 1.));` : '') : ''}`);
 }
 function age(s, n, den) { // den: everything past the openings is filthy except the room with the giant tree
   const paint = ['wall', 'wains', 'red', 'green', 'beige'].includes(n), thing = ['red', 'green', 'beige'].includes(n), k = n === 'ceil' ? .5 : 1, F = x => x.toFixed(3); s.uniforms.uWear = { value: wearTex() };
   s.vertexShader = 'varying vec3 vW, vWn;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz; vWn = normal;');
   s.fragmentShader = 'uniform sampler2D uWear; varying vec3 vW, vWn; float gWet = 0.;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-    float dirt = ${den ? 'max(step(19.02, abs(vW.x)), max(step(-31.78, vW.z), step(vW.z, -62.22)))' : '1.'}; ${tidy(n)} vec3 clean = diffuseColor.rgb * tidy;
+    float dirt = ${den ? 'max(step(7.02, abs(vW.x)), max(step(-27.58, vW.z), step(vW.z, -41.62))) * .38' : '1.'}; ${tidy(n)} vec3 clean = diffuseColor.rgb * tidy;
     { vec3 an = abs(vWn); bool up = an.y > .6; vec2 q = up ? vW.xz : an.x > an.z ? vW.zy : vW.xy; vec4 a = texture2D(uWear, q * .145), b = texture2D(uWear, q.yx * .53 + .37), c = texture2D(uWear, q * .29 + .21), f = texture2D(uWear, q * 1.9);
       float big = smoothstep(.42, .74, a.r), grit = (f.b - .5) * .2 + (b.r - .5) * .34 + (f.r - .5) * .16, dr = up ? 0. : a.a * smoothstep(.35, .62, c.r);
       ${paint ? `float w0 = c.r * .55 + b.r * .33 + f.r * .12, pl = smoothstep(.6, .612, w0), rim = smoothstep(.585, .6, w0) - pl; if (!up) diffuseColor.rgb = mix(diffuseColor.rgb, ${thing ? 'vec3(.2, .1, .06)' : 'vec3(.3, .29, .275)'} * (.7 + f.b * .6), pl * .85) + rim * .06;` : ''}
       diffuseColor.rgb *= 1. + grit * ${F(k)}; diffuseColor.rgb *= mix(vec3(1.), up ? vec3(.6, .57, .53) : vec3(.68, .64, .57), big * ${F(.8 * k)}); diffuseColor.rgb *= mix(vec3(1.), vec3(.5, .43, .34), dr * .75);
       ${thing ? '' : `float cr = c.g * smoothstep(.5, .66, a.b * .3 + a.r * .7); diffuseColor.rgb *= 1. - cr * ${F(.7 * k)};`}
-      if (up) { float sc = smoothstep(.6, .75, texture2D(uWear, vec2(q.x * .9 + q.y * .35, q.y * .06)).a); diffuseColor.rgb *= 1. + sc * .2; gWet = ${n === 'floor' || n === 'conc' ? '.25 + .75 * smoothstep(.44, .6, a.r * .8 + b.r * .2)' : '0.'} * step(0., vWn.y); diffuseColor.rgb *= 1. - .22 * gWet; } diffuseColor.rgb = mix(clean, diffuseColor.rgb, dirt); gWet *= dirt; }`)
+      if (up) { float sc = smoothstep(.6, .75, texture2D(uWear, vec2(q.x * .9 + q.y * .35, q.y * .06)).a); diffuseColor.rgb *= 1. + sc * .2; gWet = ${n === 'floor' || n === 'conc' ? '.25 + .75 * smoothstep(.44, .6, a.r * .8 + b.r * .2)' : '0.'} * step(0., vWn.y); diffuseColor.rgb *= 1. - .22 * gWet; } diffuseColor.rgb = mix(clean, diffuseColor.rgb, dirt); gWet *= dirt; }${den && (n === 'wains' || n === 'red') ? tiles('.60, .62, .64', '') : ''}`)
     .replace('#include <opaque_fragment>', `{ vec3 V = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normalize(vNormal), V), 0., 1.), 3.); // damp floors throw the room's light back at you
       #ifdef USE_LIGHTMAP
       outgoingLight += texture2D(lightMap, vLightMapUv).rgb * lightMapIntensity * gWet * (.03 + .34 * fr) * (.75 + .5 * texture2D(uWear, vW.xz * 1.3).b);
@@ -97,11 +105,13 @@ function worldMat(n, lm, zone) {
   const t = T[n] || (n in PAINT ? T[n === 'cloth' || n === 'yarn' ? 'felt' : 'metal'] : T.conc), m = new THREE.MeshLambertMaterial({ map: t.c, normalMap: t.m, lightMap: lm, lightMapIntensity: BAKE });
   if (n in PAINT) m.color.set(PAINT[n]); if (n === 'cloth' || n === 'yarn') { m.color.multiplyScalar(3); } if (n === 'snow') m.color.setScalar(1.5);
   if (neat && n !== 'floor' && n !== 'ceil') m.normalScale.set(.2, .2);
+  const pink = zone === 'lobby' || zone === 'den'; // the red lamps in here are pink ones
   m.onBeforeCompile = s => { s.uniforms.uFlat = flat; if (old) age(s, n, zone === 'den'); else if (neat) scrub(s, n); s.fragmentShader = 'uniform vec3 uFlat;\n' + s.fragmentShader; // let the baked light pick out the bumps too
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-      irradiance = irradiance * .62 + uFlat * 2.1; vec3 dN = normal - normalize(vNormal); irradiance *= clamp(1. + dot(dN, vec3(.55, .95, .25)) * .5, .6, 1.4);`);
+      ${pink ? 'irradiance.gb += max(irradiance.r - max(irradiance.g, irradiance.b), 0.) * vec2(.2, .4);' : ''} irradiance = irradiance * .62 + uFlat * 2.1; vec3 dN = normal - normalize(vNormal); irradiance *= clamp(1. + dot(dN, vec3(.55, .95, .25)) * .5, .6, 1.4);`);
   };
-  m.customProgramCacheKey = () => old ? 'age' + zone + n : neat ? 'neat' + n : 'world'; worldMats.push(m); return m;
+  const oak = zone === 'table' && n === 'wood'; if (oak) m.color.setRGB(2.5, 1.25, .75);
+  m.customProgramCacheKey = () => old ? 'age' + zone + n : neat ? 'neat' + n : pink ? 'pink' : 'world'; worldMats.push(m); return m;
 }
 export function setPower(k) { look.pow = k; for (const m of worldMats) if (m.userData.emi) m.color.copy(m.userData.emi).multiplyScalar(k); else m.lightMapIntensity = BAKE * k; flat.value.copy(base).multiplyScalar(k); }
 const base = new THREE.Color(.5, .5, .5); export function setFlat(r, g, b) { base.setRGB(r, g, b); flat.value.copy(base).multiplyScalar(look.pow); }
@@ -177,6 +187,7 @@ export function charMat(d, u = probeUniforms(), shell = 0) {
       float gz = 1. - clamp(dot(geometryNormal,geometryViewDir), 0., 1.); irradiance += (uPA*1.5+uPC*1.)*gz*gz*gz*(mk.b*.5+.2)*(1.-bl);`)
       .replace('#include <opaque_fragment>', `float ro = mix(mk.g, .55, bl), gl = (1.-ro)*(1.-ro); vec3 hv = normalize(wV+uPD), rv = reflect(-wV,wN);
       outgoingLight += gl*(uPC*pow(max(dot(wN,hv),0.),mix(110.,10.,ro))*1.1 + (uPA+uPC*.35)*(.25+.75*smoothstep(-.3,.9,rv.y))*(.05+.1*gz*gz));
+      { vec3 gn = normalize(vNormal) * faceDirection; float ev = 1. - abs(dot(gn, normalize(geometryViewDir))), ew = clamp(fwidth(ev) * 1.2, .01, .2); outgoingLight = mix(outgoingLight, vec3(.86, .88, .9), smoothstep(.88 - ew, .88 + ew, ev) * smoothstep(.1, .4, gn.x * .95 + gn.y * .3) * step(.5, mk.b) * .85 * (1. - bl)); } // a crisp white line along one edge
       if (uGhost > .5) { if (mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.) < 1.) discard; float gr = pow(1.-abs(dot(geometryNormal,geometryViewDir)),1.4), sc = .75+.25*sin(vOb.y*260.-uTime*6.); outgoingLight = (mix(vec3(.02,.16,.42), vec3(.25,1.,1.5), gr) + dot(diffuseColor.rgb,vec3(.33))*vec3(.0,.35,.6)*(1.-mk.b*.6))*sc; }
       if (uMark > 0.) outgoingLight = mix(outgoingLight, vec3(1.,.1,.07), uMark*(.25+gz*.75));
       #include <opaque_fragment>`);
@@ -288,7 +299,7 @@ const _sw = V3();
 /* ---------- navigation ---------- */
 const CS = .5;
 function buildNav(z) {
-  const R = { mill: 32, lobby: 8, table: 8, den: 52, forest: 34 }[z.name], W = Math.round(R * 2 / CS), G = new Uint8Array(W * W), p = V3(), dn = V3(0, -1, 0);
+  const R = { mill: 32, lobby: 8, table: 8, den: 30, forest: 34 }[z.name], W = Math.round(R * 2 / CS), G = new Uint8Array(W * W), p = V3(), dn = V3(0, -1, 0);
   const free = (x, y, zz, r) => { let f = true; p.set(x, y, zz); z.bvh.shapecast({ intersectsBounds: b => f && b.distanceToPoint(p) < r, intersectsTriangle: t => { t.closestPointToPoint(p, _cp); if (_cp.distanceToSquared(p) < r * r) { f = false; return true; } } }); return f; };
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = -R + (i + .5) * CS, y = -R + (j + .5) * CS; const h = ray(z, p.set(x, .9, y), dn, 1.2); const big = z.name === 'den'; if (h && h.point.y < .3 && free(x, .75, y, big ? .58 : .42) && free(x, 1.55, y, big ? .58 : .36) && (!big || free(x, 2.2, y, .38))) G[j * W + i] = 1; }
   // keep only the area reachable from the spawn
@@ -366,17 +377,19 @@ export class Gore {
   toss(k, col, z, p, v, s = 1) { if (k < 7) { this.spray(p, 14, 3.4, _t.copy(v).normalize().clone()); return; } /* blood in place of meat, bone and gut */ const m = this.piece(k, col, z, p, s); this.scene.add(m); this.gibs.push({ m, r: m.userData.r * s, v, w: V3(rand(-9, 9), rand(-9, 9), rand(-9, 9)), t: 0, d: .1 }); while (this.gibs.length > 70) this.drop(0); }
   splash(z, p, dirs, far = 3.4, a = 1.4, b = 2.4) { for (const d of dirs) { const h = ray(z, p, d.normalize(), far); if (h) { const n = h.face.normal.clone(); if (n.dot(d) > 0) n.negate(); this.decal(h.point, n, rand(a, b)); } } }
   headshot(z, p, col, dir) { // out through the back: the face stays on
-    if (!this.level) return; const D = dir.clone().normalize(); this.spray(p, 100, 6, D); this.spray(p, 80, 5, D.clone().negate().multiplyScalar(.6)); this.spray(p, 70, 5, V3(0, 1, 0));
+    if (!this.level) return; const D = dir.clone().normalize(); this.pool(z, p, .9); this.spray(p, 100, 6, D); this.spray(p, 80, 5, D.clone().negate().multiplyScalar(.6)); this.spray(p, 70, 5, V3(0, 1, 0));
     for (const [k, n] of [[5, 4], [3, 9], [2, 2], [0, 3]]) for (let i = 0; i < n * (this.level > 1 ? 2 : 1); i++) this.toss(k, col, z, V3(rand(-.08, .08), rand(-.05, .1), rand(-.08, .08)).add(p), V3(rand(-1, 1), rand(.2, 1.6), rand(-1, 1)).multiplyScalar(rand(1, 2.6)).addScaledVector(D, rand(.8, 4.5)), k === 0 ? .6 : rand(.6, 1));
     const f = []; for (let i = 0; i < 9; i++) f.push(D.clone().add(V3(rand(-.45, .45), rand(-.6, .35), rand(-.45, .45)))); this.splash(z, p, [...f, V3(0, -1, 0), V3(.4, -1, .2), V3(-.3, -1, -.3), ...[.5, .9, 1.4, 2].flatMap(q => [-.4, .1, .5].map(w => D.clone().multiplyScalar(-q).add(V3(D.z * w, -.55, -D.x * w))))], 5, .7, 2.4); this.mist(p, D); snd.head(p);
   }
   mist(p, d = V3()) { for (let i = 0; i < 5; i++) { const m = this.fog.find(f => f.t <= 0); if (!m) return; m.t = m.l = rand(.5, 1.1); m.v.copy(d).multiplyScalar(rand(.5, 2.4)).add(V3(rand(-.5, .5), rand(0, .8), rand(-.5, .5))); m.s.position.copy(p); m.s.visible = true; m.s.material.rotation = rand(6); } }
   spray(p, n = 20, sp = 4, dir) { n = Math.round(n * this.level); for (let i = 0; i < n; i++) { const d = this.p[this.pi = (this.pi + 1) % this.N]; d.p.copy(p); d.v.set(rand(-1, 1), rand(-.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(.3, 1) * sp); if (dir) d.v.addScaledVector(dir, sp * rand(.4, 1)); d.l = 2.5; const str = i % 4 === 0; this.kind.setX(this.pi, str ? i / 4 % 3 | 0 : 3); d.k = str; d.s = str ? rand(.05, .13) : rand(.006, .02); } this.kind.needsUpdate = true; }
-  decal(p, n, s = .5, dir) { const B = 90, i = s > .65 ? this.bi = ((this.bi ?? 0) + 1) % B : B + (this.di = (this.di + 1) % (this.D - B)), slant = dir ? 1 - Math.abs(dir.dot(n)) : 0, thrown = slant > .35 && s > .3, q = thrown ? pick([4, 5, 6]) : s < .4 ? pick([7, 8, 0, 2]) : pick([0, 1, 2, 3, 7]); this.uvo.setXY(i, q % 3 / 3, (2 - (q / 3 | 0)) / 3); this.uvo.needsUpdate = true; const o = new THREE.Object3D(); o.position.copy(p).addScaledVector(n, .012 + (i % 9) * .0012); o.lookAt(_t.copy(o.position).add(n)); if (thrown) { _s.copy(dir).applyQuaternion(_q1.copy(o.quaternion).invert()); o.rotateZ(Math.atan2(_s.y, _s.x) + rand(-.2, .2)); s *= 1.35; } else o.rotateZ(rand(6.28)); o.updateMatrix(); this.dd[i] = { s, t: 0, m: o.matrix.clone() }; }
+  decal(p, n, s = .5, dir, wet) { const B = 90, i = s > .65 ? this.bi = ((this.bi ?? 0) + 1) % B : B + (this.di = (this.di + 1) % (this.D - B)), slant = dir ? 1 - Math.abs(dir.dot(n)) : 0, thrown = slant > .35 && s > .3, q = thrown ? pick([4, 5, 6]) : wet ? pick([0, 1, 2, 3]) : s < .4 ? pick([7, 8, 0, 2]) : pick([0, 1, 2, 3, 7]); this.uvo.setXY(i, q % 3 / 3, (2 - (q / 3 | 0)) / 3); this.uvo.needsUpdate = true; const o = new THREE.Object3D(); o.position.copy(p).addScaledVector(n, .012 + (i % 9) * .0012); o.lookAt(_t.copy(o.position).add(n)); if (thrown) { _s.copy(dir).applyQuaternion(_q1.copy(o.quaternion).invert()); o.rotateZ(Math.atan2(_s.y, _s.x) + rand(-.2, .2)); s *= 1.35; } else o.rotateZ(rand(6.28)); o.updateMatrix(); this.dd[i] = { s, t: 0, m: o.matrix.clone() }; return i; }
+  pool(z, p, k = 1) { // a dark puddle that keeps spreading over the floor under a bad wound
+    if (!this.level) return; for (let i = 0; i < 4; i++) { const w = rand(6.28), d = i ? rand(.25, .6) * k : 0, h = ray(z, V3(p.x + Math.cos(w) * d, p.y, p.z + Math.sin(w) * d), V3(0, -1, 0), 3.5); if (!h || (h.face && Math.abs(h.face.normal.y) < .7)) continue; const j = this.decal(h.point, V3(0, 1, 0), (i ? rand(1.3, 2) : 2.7) * k, null, true); this.dd[j].r = rand(.16, .3); } }
   pulp(z, p, k = 1) { // blood only, thrown out low and all round by a heavy blow; nothing else comes out
     if (!this.level) return; for (let i = 0; i < 3 * k; i++) { const w = rand(6.28); this.spray(p, 9, 2.6, V3(Math.cos(w), .25, Math.sin(w))); } this.spray(p, 12 * k, 2.2); const D = [V3(rand(-.3, .3), -1, rand(-.3, .3))]; for (let i = 0; i < 2 * k; i++) { const w = rand(6.28); D.push(V3(Math.cos(w), rand(-.5, .12), Math.sin(w))); } this.splash(z, p, D, 3.2, .6, 1.5); }
   burst(z, p, col, big = 1, how = '') { // a full body coming apart
-    if (!this.level) return; this.spray(p, 90 * big, 6); this.mist(p); const all = big >= 1 ? [...(how === 'headless' ? [] : [7]), ...(how === 'rip' ? [8] : [8, 9]), 10, 0, 0, 1, 1, 2, 2, 3, 3, 3, 6] : [0, 3, 3], list = this.level > 1 ? [...all, 0, 1, 2, 3, 2, 1, 0, 3, 5] : all;
+    if (!this.level) return; this.pool(z, p, big); this.spray(p, 90 * big, 6); this.mist(p); const all = big >= 1 ? [...(how === 'headless' ? [] : [7]), ...(how === 'rip' ? [8] : [8, 9]), 10, 0, 0, 1, 1, 2, 2, 3, 3, 3, 6] : [0, 3, 3], list = this.level > 1 ? [...all, 0, 1, 2, 3, 2, 1, 0, 3, 5] : all;
     for (const k of list) this.toss(k, col, z, V3(rand(-.15, .15), rand(-.2, .2), rand(-.15, .15)).add(p), V3(rand(-1, 1), rand(.4, 1.5), rand(-1, 1)).multiplyScalar(rand(1.5, 4.2)), k < 4 ? rand(.8, 1.35) : 1);
     this.splash(z, p, [V3(0, -1, 0), V3(1, -.1, 0), V3(-1, 0, .2), V3(0, .1, 1), V3(.3, 0, -1), V3(.6, -.8, .5), V3(-.5, -.8, -.6), V3(.2, 1, .1)]); snd.gore(p);
   }
@@ -386,7 +399,7 @@ export class Gore {
     const o = _o, dn = V3(); for (const f of this.fog) if (f.t > 0) { f.t -= dt; f.v.multiplyScalar(Math.exp(-3 * dt)); f.s.position.addScaledVector(f.v, dt); const k = f.t / f.l; f.s.scale.setScalar(.35 + (1 - k) * 1.1); f.s.material.opacity = k * .75; if (f.t <= 0) f.s.visible = false; }
     for (let i = 0; i < this.N; i++) { const d = this.p[i]; if (d.l <= 0) { if (d.l > -1) { this.drops.setMatrixAt(i, o.makeScale(0, 0, 0)); d.l = -1; } continue; } d.l -= dt; d.v.y -= 9.8 * dt; const sp = d.v.length(); dn.copy(d.v).divideScalar(sp || 1); if (i % 2 === (this.f & 1) || sp > 5) { const h = ray(z, d.p, dn, sp * dt * 2 + .02); if (h) { const n = h.face.normal; if (n.dot(dn) > 0) n.negate(); if (d.k || Math.random() < .3) this.decal(h.point, n, d.k ? rand(.35, .8) : rand(.14, .4), dn); d.l = 0; continue; } } d.p.addScaledVector(d.v, dt); _q1.setFromUnitVectors(_t.set(0, 0, 1), dn); o.compose(d.p, _q1, _s.set(d.s, d.s, d.k ? d.s * (1.3 + sp * .55) : d.s * (1.6 + sp * .8))); this.drops.setMatrixAt(i, o); }
     this.f = (this.f | 0) + 1; this.drops.instanceMatrix.needsUpdate = true;
-    for (let i = 0; i < this.D; i++) { const d = this.dd[i]; if (!d.m) continue; if (d.t < 1 || this.dirty) { d.t = Math.min(1, d.t + dt * 2.2); const k = d.s * (.35 + .65 * Math.sqrt(d.t)); o.copy(d.m).scale(_s.set(k, k, k)); this.dec.setMatrixAt(i, o); this.dec.instanceMatrix.needsUpdate = true; } } this.dirty = false;
+    for (let i = 0; i < this.D; i++) { const d = this.dd[i]; if (!d.m) continue; if (d.t < 1 || this.dirty) { d.t = Math.min(1, d.t + dt * (d.r || 2.2)); const k = d.s * (.35 + .65 * Math.sqrt(d.t)); o.copy(d.m).scale(_s.set(k, k, k)); this.dec.setMatrixAt(i, o); this.dec.instanceMatrix.needsUpdate = true; } } this.dirty = false;
     for (let i = this.gibs.length - 1; i >= 0; i--) { const g = this.gibs[i]; g.t += dt; if (g.t > 45) { this.drop(i); continue; } if (g.sl) continue; g.v.y -= 9.8 * dt; const n = V3(); if (moveSphere(z, g.m.position, dn.copy(g.v).multiplyScalar(dt), g.r, n)) { const vn = g.v.dot(n); if (vn < 0) { if (vn < -1.2) { snd.splat(g.m.position, .35); this.decal(_t.copy(g.m.position).addScaledVector(n, -g.r).clone(), n, rand(.25, .55)); } g.v.addScaledVector(n, -vn * 1.28); } g.v.multiplyScalar(1 - 3.5 * dt); g.w.multiplyScalar(1 - 4 * dt); if (g.v.lengthSq() < .06 && g.t > 1) g.sl = 1; } g.m.rotation.x += g.w.x * dt; g.m.rotation.y += g.w.y * dt; g.m.rotation.z += g.w.z * dt; if ((g.d -= dt) < 0 && g.t < 1.2) { g.d = .05; this.spray(g.m.position, 1, .6); } }
   }
 }
