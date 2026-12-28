@@ -161,21 +161,21 @@ export function charMat(d, u = probeUniforms(), shell = 0) {
       .replace('#include <map_fragment>', `mk = texture2D(uMk, vMapUv).rgb;
       ${shell ? `if (mk.b < .6) discard; { vec3 q = vOb * 310., c = floor(q), f = fract(q) - .5; float h = bh(c) * .75 + .3; if (h < vLy || dot(f, f) > .42 * (1.05 - vLy)) discard; }` : ''}
       #include <map_fragment>
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTint, mk.b); 
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTint, mk.b); diffuseColor.rgb *= 1. + .4 * (1. - mk.b) * smoothstep(.55, .85, diffuseColor.g); 
       if (uTalk.x + uTalk.y > .01 && vOb.z > .05 && vOb.y > .46 && mk.b < .5) { // a talking face: the eyes open wide, the smile opens into a mouth
         float ax = abs(vOb.x), e = uTalk.y, o = uTalk.x, aa = max(fwidth(vOb.x) + fwidth(vOb.y), .0004);
-        vec2 q = vec2(ax - .05, vOb.y - .636); float up = step(0., q.y), hh = mix(mix(.0168, .0275, e), mix(.0172, .036, e), up), w = mix(.031, .0375, e), d = (length(q / vec2(w, hh)) - 1.) * hh, k = smoothstep(.02, .2, e);
+        vec2 q = vec2(ax - .054, vOb.y - .632); float up = step(0., q.y), hh = mix(mix(.0168, .0275, e), mix(.0172, .036, e), up), w = mix(.031, .0375, e), d = (length(q / vec2(w, hh)) - 1.) * hh, k = smoothstep(.02, .2, e);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012,.009,.008), k * (1. - smoothstep(-aa, aa, d - .0036))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55), k * (1. - smoothstep(-aa, aa, d)));
-        float r = mix(.0155, .0185, e); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.002), k * (1. - smoothstep(-aa, aa, length(q) - r))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8), k * (1. - smoothstep(-aa, aa, length(vec2(vOb.x - sign(vOb.x) * .05 + .006, q.y - .007)) - .0042)));
+        float r = mix(.0155, .0185, e); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.002), k * (1. - smoothstep(-aa, aa, length(q) - r))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8), k * (1. - smoothstep(-aa, aa, length(vec2(vOb.x - sign(vOb.x) * .054 + .006, q.y - .007)) - .0042)));
         float mw = mix(.05, .043, o), t = clamp(ax / mw, 0., 1.), top = .529 + .022 * pow(clamp(ax / .05, 0., 1.), 1.6), bot = top - o * .043 * sqrt(1. - t * t), m = smoothstep(.02, .12, o) * step(ax, mw);
         float a = min(top - vOb.y, vOb.y - bot); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012,.008,.008), m * smoothstep(-.0025 - aa, -.0025 + aa, a));
         vec3 c = mix(vec3(.055,.004,.008), vec3(.6,.12,.15), smoothstep(-aa, aa, .019 - length((vOb.xy - vec2(0., bot + .002 + .004 * (1. - o))) / vec2(1.25, 1.)))); diffuseColor.rgb = mix(diffuseColor.rgb, c, m * smoothstep(-aa, aa, a - .0004)); }
-      bl = 0.; if (uBlood > 0.) { float q = bn(vOb*vec3(19.,11.,19.))*.6 + bn(vOb*vec3(52.,24.,52.))*.4; float near = 1.-smoothstep(.0,.55,distance(vOb,uSoak)); bl = 1.-smoothstep(.5, .62, q + (1.-uBlood) - near*uBlood*.6); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16,.004,.006)*(.6+q*.6), bl*.94); mk.r *= 1.-bl; }`)
+      bl = 0.; if (uBlood > 0.) { float q = bn(vOb*vec3(27.,8.,27.))*.62 + bn(vOb*vec3(64.,20.,64.))*.38; float near = 1.-smoothstep(.0,.55,distance(vOb,uSoak)); bl = 1.-smoothstep(.545, .575, q + (1.-uBlood) - near*uBlood*.2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17,.001,.002)*(.6+q*.7), bl*.94); mk.r *= 1.-bl; }`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb*mk.r*uGlow*2.2;')
       .replace('#include <lights_fragment_maps>', `vec3 wN = inverseTransformDirection(normal, viewMatrix), wV = inverseTransformDirection(geometryViewDir, viewMatrix);
       irradiance += uPA*(.65+.35*wN.y) + uPC*pow(.5+.5*dot(wN,uPD),2.)*1.7;
-      float gz = 1. - clamp(dot(geometryNormal,geometryViewDir), 0., 1.); irradiance += (uPA*1.5+uPC*1.)*gz*gz*gz*(mk.b*.25+.2)*(1.-bl);`)
-      .replace('#include <opaque_fragment>', `float ro = mix(mk.g, .16, bl), gl = (1.-ro)*(1.-ro); vec3 hv = normalize(wV+uPD), rv = reflect(-wV,wN);
+      float gz = 1. - clamp(dot(geometryNormal,geometryViewDir), 0., 1.); irradiance += (uPA*1.5+uPC*1.)*gz*gz*gz*(mk.b*.5+.2)*(1.-bl);`)
+      .replace('#include <opaque_fragment>', `float ro = mix(mk.g, .55, bl), gl = (1.-ro)*(1.-ro); vec3 hv = normalize(wV+uPD), rv = reflect(-wV,wN);
       outgoingLight += gl*(uPC*pow(max(dot(wN,hv),0.),mix(110.,10.,ro))*1.1 + (uPA+uPC*.35)*(.25+.75*smoothstep(-.3,.9,rv.y))*(.05+.1*gz*gz));
       if (uGhost > .5) { if (mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.) < 1.) discard; float gr = pow(1.-abs(dot(geometryNormal,geometryViewDir)),1.4), sc = .75+.25*sin(vOb.y*260.-uTime*6.); outgoingLight = (mix(vec3(.02,.16,.42), vec3(.25,1.,1.5), gr) + dot(diffuseColor.rgb,vec3(.33))*vec3(.0,.35,.6)*(1.-mk.b*.6))*sc; }
       if (uMark > 0.) outgoingLight = mix(outgoingLight, vec3(1.,.1,.07), uMark*(.25+gz*.75));
@@ -183,12 +183,21 @@ export function charMat(d, u = probeUniforms(), shell = 0) {
   };
   m.customProgramCacheKey = () => 'char' + (shell ? 'F' : ''); return m;
 }
-const LAYERS = { ape: 7, arm: 11, armL: 11 };
+const LAYERS = {}; // smooth plush: no strands
 export const defs = {};
+// A forearm turns along its whole length, like a real one. Four extra bones share the wrist's twist, so the wrist never pinches shut
+function twistBones(j, P, B, W) {
+  const id = Object.fromEntries(j.bones.map((b, i) => [b[0], i])), arms = []; for (const s of ['', 'L', 'R']) { const l = id['larm' + s], h = id['hand' + s]; if (l === undefined || h === undefined) continue; const a = V3(...j.bones[l][1]), d = V3(...j.bones[h][1]).sub(a), first = j.bones.length; for (let k = 1; k < 5; k++) j.bones.push([`larm${s}_${k}`, j.bones[l][1].slice(), l]); arms.push([l, a, d, d.lengthSq(), first, h]); }
+  const p = V3(); for (let i = 0; i < j.nv; i++) for (const [l, a, d, dd, first, h] of arms) {
+    let w = 0; const m = new Map(); for (let k = 0; k < 4; k++) { const b = B[i * 4 + k], v = W[i * 4 + k]; if (!v) continue; if (b === l) w += v; else m.set(b, (m.get(b) || 0) + v); } if (!w) continue;
+    const t = clamp(p.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).sub(a).dot(d) / dd, 0, 1) * 4, k = Math.min(3, Math.floor(t)), f = t - k, node = q => q ? first + q - 1 : l; for (const [q, v] of [[k, w * (1 - f)], [k + 1, w * f]]) if (v > 0) m.set(node(q), (m.get(node(q)) || 0) + v);
+    const L = [...m].sort((x, y) => y[1] - x[1]).slice(0, 4), sum = L.reduce((s, x) => s + x[1], 0); let left = 255; for (let k = 3; k >= 0; k--) { const v = L[k] ? (k ? Math.round(L[k][1] / sum * 255) : left) : 0; B[i * 4 + k] = L[k] ? L[k][0] : 0; W[i * 4 + k] = v; left -= v; } }
+}
 export async function loadCreature(n) {
   const [j, c, nm, m] = await Promise.all([mesh(n), tex(n + '_c', true), tex(n + '_n'), tex(n + '_m')]);
   const rd = slicer(j.buf), P = rd(Uint16Array, j.nv * 3), N = rd(Int8Array, j.nv * 3), U = rd(Uint16Array, j.nv * 2), B = rd(Uint8Array, j.nv * 4), W = rd(Uint8Array, j.nv * 4), I = rd(Uint16Array, j.ni);
   const f = new Float32Array(j.nv * 3); for (let i = 0; i < f.length; i++) f[i] = j.lo[i % 3] + P[i] / 65535 * (j.hi[i % 3] - j.lo[i % 3]);
+  if (n === 'ape' || n === 'arm' || n === 'varm') twistBones(j, f, B, W);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(f, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2, true));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(B, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1));
@@ -211,6 +220,9 @@ export class Rig {
     const s = this.mesh = new THREE.SkinnedMesh(d.geo, this.mat); this.b = {}; this.rest = {}; const L = [];
     for (const [n, p, par] of d.bones) { const b = new THREE.Bone(); b.name = n; const q = par < 0 ? [0, 0, 0] : d.bones[par][1]; b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); this.rest[n] = V3(...p); (par < 0 ? s : L[par]).add(b); L.push(b); this.b[n] = b; b.userData.r = b.position.clone(); }
     s.updateMatrixWorld(true); s.bind(new THREE.Skeleton(L)); s.frustumCulled = false; this.root.add(s); this.root.scale.setScalar(scale); this.scale = scale; this.pt = rand(.3); this.pcol = [new THREE.Color(), new THREE.Color(), V3(0, 1, 0)];
+  }
+  untwist(s, axis) { // hand the wrist's roll out along the forearm. The angle is followed past half a turn instead of snapping round
+    const b = this.b, q = b['hand' + s].quaternion; if (!b[`larm${s}_1`]) return; let a = 2 * Math.atan2(q[axis], q.w); const T = this.tw ??= {}, o = T[s] ?? 0; while (a - o > Math.PI) a -= 2 * Math.PI; while (a - o < -Math.PI) a += 2 * Math.PI; if (Math.abs(a) > 4.4) a -= Math.sign(a) * 2 * Math.PI; T[s] = a; for (let k = 1; k < 5; k++) b[`larm${s}_${k}`].rotation[axis] = a * k / 4;
   }
   pose(b, p, q) { // model-space pose of a bone
     const ch = []; for (let o = b; o && o !== this.mesh; o = o.parent) ch.unshift(o);
@@ -351,7 +363,7 @@ export class Gore {
     this.pieces.push([subGeo(a, b => b === 'head' || b === 'jaw', [0, .605, 0]), a, 1.5, .15], [subGeo(a, b => /larmL|handL|f[12][ab]L|t[ab]L/.test(b), [.5, .385, 0]), a, 1.5, .06], [subGeo(a, b => /larmR|handR|f[12][ab]R|t[ab]R/.test(b), [-.5, .385, 0]), a, 1.5, .06], [subGeo(a, b => b === 'root', [0, .2, 0]), a, 1.5, .14], [subGeo(a, b => b === 'handL', [.68, .385, 0]), a, 1.5, .06], [subGeo(a, b => b === 'handR', [-.68, .385, 0]), a, 1.5, .06]);
   }
   piece(k, col, z, p, s = 1) { const [g, d, sc, r] = this.pieces[k], m = new THREE.Mesh(g, charMat(d)); m.scale.setScalar(sc * s); m.position.copy(p); const u = m.material.userData.u; if (col) u.uTint.value.copy(col); if (k > 6) { u.uBlood.value = .55; } const pr = [new THREE.Color(), new THREE.Color(), V3(0, 1, 0)]; probe(z, p, pr); u.uPA.value.copy(pr[0]); u.uPC.value.copy(pr[1]); u.uPD.value.copy(pr[2]); m.userData.r = r; return m; }
-  toss(k, col, z, p, v, s = 1) { const m = this.piece(k, col, z, p, s); this.scene.add(m); this.gibs.push({ m, r: m.userData.r * s, v, w: V3(rand(-9, 9), rand(-9, 9), rand(-9, 9)), t: 0, d: .1 }); while (this.gibs.length > 70) this.drop(0); }
+  toss(k, col, z, p, v, s = 1) { if (k < 7) { this.spray(p, 14, 3.4, _t.copy(v).normalize().clone()); return; } /* blood in place of meat, bone and gut */ const m = this.piece(k, col, z, p, s); this.scene.add(m); this.gibs.push({ m, r: m.userData.r * s, v, w: V3(rand(-9, 9), rand(-9, 9), rand(-9, 9)), t: 0, d: .1 }); while (this.gibs.length > 70) this.drop(0); }
   splash(z, p, dirs, far = 3.4, a = 1.4, b = 2.4) { for (const d of dirs) { const h = ray(z, p, d.normalize(), far); if (h) { const n = h.face.normal.clone(); if (n.dot(d) > 0) n.negate(); this.decal(h.point, n, rand(a, b)); } } }
   headshot(z, p, col, dir) { // out through the back: the face stays on
     if (!this.level) return; const D = dir.clone().normalize(); this.spray(p, 100, 6, D); this.spray(p, 80, 5, D.clone().negate().multiplyScalar(.6)); this.spray(p, 70, 5, V3(0, 1, 0));

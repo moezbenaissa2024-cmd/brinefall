@@ -136,6 +136,7 @@ export class Player {
       const pole = V3().copy(side).multiplyScalar(S * .55).addScaledVector(fwd, -.55); pole.y -= .8; const q2 = rig.ik('uarm', 'larm', 'hand', tgt, pole); rig.b.hand.quaternion.copy(q2).invert().multiply(hq);
       // elbow stays out of walls too
       rig.root.updateMatrixWorld(true); rig.b.larm.getWorldPosition(t1); t2.copy(t1); if (!this.mods.noclip && pushOut(z, t1, .045 * K)) { pole.copy(t1).sub(sh).sub(tgt.clone().multiplyScalar(.5 * A)).normalize(); const q3 = rig.ik('uarm', 'larm', 'hand', tgt, pole); rig.b.hand.quaternion.copy(q3).invert().multiply(hq); }
+      rig.untwist('', 'z');
       const rest = h.touch ? -.06 : .13, C = h.curl; [[trig, rest], [grip, rest + .06], [thumb, .1]].forEach(([v, r0], i) => C[i] = damp(C[i], v < 0 ? v : r0 + v * (i === 2 ? .7 : 1.15) * (1 - h.flat), 20, dt)); if (this.form !== 'ape' && !h.touch) { C[0] -= dt * 1.2; }
       rig.b.hand.scale.setScalar(this.form === 'ape' && this.rip.o[R ? 'R' : 'L'] ? .001 : 1); rig.b.f1a.rotation.x = C[0] * .8; rig.b.f1b.rotation.x = C[0] * 1.05; rig.b.f2a.rotation.x = C[1] * .8; rig.b.f2b.rotation.x = C[1] * 1.05; rig.b.f1a.rotation.y = rig.b.f1a.rotation.z = 0; rig.b.ta.rotation.set(C[2] * .45, -S * C[2] * .55, 0); rig.b.tb.rotation.set(C[2] * .5, -S * C[2] * .5, 0);
       h.hq = (h.hq || new THREE.Quaternion()).copy(hq); h.tip.set(S * .024, -.012, .224).multiplyScalar(A).applyQuaternion(hq).add(wrist); h.wrist = wrist;

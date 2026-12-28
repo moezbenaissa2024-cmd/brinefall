@@ -228,14 +228,14 @@ if Z=='lobby':
             for z in(.645,3.105):rbox((5.22,.09,.12),'metal',TO(x,y,z),.012,1)
     for x0,x1,y in((-8.5,-1.62,-9.42),(1.62,8.5,-9.42),(-8.5,8.5,-19.98)):rbox((x1-x0,.05,.13),'dark',TO((x0+x1)/2,y,.065),.008,1);rbox((x1-x0,.05,.07),'metal',TO((x0+x1)/2,y,3.46),.008,1)
     for x in(-8.48,8.48):rbox((.05,10.6,.13),'dark',TO(x,-14.7,.065),.008,1);rbox((.05,10.6,.07),'metal',TO(x,-14.7,3.46),.008,1)
-    T=TO(-8.02,-13.2,0,90);rbox((2.3,.82,.05),'wall',T@Matrix.Translation((0,0,.74)),.012,2);rbox((2.24,.76,.05),'metal',T@Matrix.Translation((0,0,.695)),.008,1)
-    rbox((.5,.74,.67),'metal',T@Matrix.Translation((-.87,0,.335)),.012,1);rbox((.05,.74,.67),'metal',T@Matrix.Translation((1.09,0,.335)),.01,1);rbox((1.7,.03,.4),'metal',T@Matrix.Translation((.23,.34,.47)),.006,1)
-    for k in range(3):rbox((.45,.02,.195),'metal',T@Matrix.Translation((-.87,-.375,.12+k*.215)),.01,1);rbox((.16,.022,.02),'dark',T@Matrix.Translation((-.87,-.392,.17+k*.215)),.004,1)
-    # the black office chair, turned away from the desk
-    T=TO(-6.75,-12.75,0,-118);rbox((.52,.5,.09),'dark',T@Matrix.Translation((0,0,.5)),.04,3);rbox((.46,.07,.62),'dark',T@Matrix.Translation((0,.29,.98))@Rx(-7),.03,3);rbox((.09,.03,.42),'dark',T@Matrix.Translation((0,.29,.66)),.01,1);rbox((.09,.2,.03),'dark',T@Matrix.Translation((0,.2,.45)),.01,1);lathe([(.034,.12),(.034,.3),(.022,.3),(.022,.46)],'dark',T,12)
+    T=TO(-7.9,-13.2,0,90);rbox((3.2,1.16,.05),'wall',T@Matrix.Translation((0,0,.74)),.012,2);rbox((3.14,1.1,.05),'metal',T@Matrix.Translation((0,0,.695)),.008,1)
+    rbox((.62,1.06,.67),'metal',T@Matrix.Translation((-1.24,0,.335)),.012,1);rbox((.05,1.06,.67),'metal',T@Matrix.Translation((1.53,0,.335)),.01,1);rbox((2.5,.03,.4),'metal',T@Matrix.Translation((.3,.5,.47)),.006,1)
+    for k in range(3):rbox((.57,.02,.195),'metal',T@Matrix.Translation((-1.24,-.535,.12+k*.215)),.01,1);rbox((.18,.022,.02),'dark',T@Matrix.Translation((-1.24,-.552,.17+k*.215)),.004,1)
+    # the black office chair, in front of the desk and facing it
+    T=TO(-6.82,-12.45,0,-90);rbox((.52,.5,.09),'dark',T@Matrix.Translation((0,0,.5)),.04,3);rbox((.46,.07,.62),'dark',T@Matrix.Translation((0,.29,.98))@Rx(-7),.03,3);rbox((.09,.03,.42),'dark',T@Matrix.Translation((0,.29,.66)),.01,1);rbox((.09,.2,.03),'dark',T@Matrix.Translation((0,.2,.45)),.01,1);lathe([(.034,.12),(.034,.3),(.022,.3),(.022,.46)],'dark',T,12)
     for q in(-1,1):rbox((.05,.27,.035),'dark',T@Matrix.Translation((q*.3,.02,.72)),.014,2);rbox((.03,.05,.24),'dark',T@Matrix.Translation((q*.3,.1,.6)),.008,1);rbox((.08,.05,.03),'dark',T@Matrix.Translation((q*.27,.1,.49)),.008,1)
     for k in range(5):t=k*1.2566+.3;c,s_=math.cos(t),math.sin(t);tube([(T@Vector((0,0,.14)))[:],(T@Vector((.32*c,.32*s_,.085)))[:]],[.034,.022],'dark',7);tube([(T@Vector((.32*c-.022*s_,.32*s_+.022*c,.034)))[:],(T@Vector((.32*c+.022*s_,.32*s_-.022*c,.034)))[:]],.034,'dark',10)
-    lamp((OX(-7.87),OY(-12.05),1.3),WARM,9,.06)
+    lamp((OX(-8.3),OY(-13.75),1.5),WARM,7,.07)
     for x in(-5,0,5):
         for y in(-12.4,-17.):tl(OX(x),OY(y),3.46,COOL,64,90)
     # wide balconies all the way round, tiled underneath
@@ -260,9 +260,9 @@ if Z=='lobby':
     for x in(-9,9):rbox((.3,37,.5),'dark',Tr(x,-7.5,H-.25),.02,1)
     for y in(-22,-15.5,-10.4):rbox((21.2,.3,.5),'dark',Tr(-29.4,y,6.55),.02,1)
     for s in(-1,1):
-        ribbed((s*12.75,-25.8,2.82),(s*12.75,10.8,2.82),.5,.34);bundle((s*14.3,-25.8,2.98),(s*14.3,10.8,2.98),(.1,.07),((-.12,0,'metal'),(.12,.02,'dark')),.14)
-        ribbed((s*6.6,-25.8,8.0),(s*6.6,10.8,8.0),.6,.5);bundle((s*10.6,-25.8,7.7),(s*10.6,10.8,7.7),(.19,.12,.12),((0,0,'metal'),(.38,.05,'dark'),(-.36,.05,'metal')),.9)
-    ribbed((-12.4,-21.3,2.82),(12.4,-21.3,2.82),.5,.34);ribbed((-39.8,-19.4,2.82),(-19,-19.4,2.82),.5,.34);ribbed((-39.8,-13.2,5.95),(-19,-13.2,5.95),.6,.5);bundle((-39.8,-11.2,6.),(-19,-11.2,6.),(.17,.11),((0,0,'metal'),(.34,.04,'red')),.5)
+        ribbed((s*13.5,-25.8,2.82),(s*13.5,10.8,2.82),.5,.34);bundle((s*14.3,-25.8,2.98),(s*14.3,10.8,2.98),(.1,.07),((-.12,0,'metal'),(.12,.02,'dark')),.14)
+        ribbed((s*7.1,-25.8,8.0),(s*7.1,10.8,8.0),.6,.5);bundle((s*10.6,-25.8,7.7),(s*10.6,10.8,7.7),(.19,.12,.12),((0,0,'metal'),(.38,.05,'dark'),(-.36,.05,'metal')),.9)
+    ribbed((-12.4,-21.95,2.82),(12.4,-21.95,2.82),.5,.34);ribbed((-39.8,-20.1,2.82),(-19,-20.1,2.82),.5,.34);ribbed((-39.8,-13.2,5.95),(-19,-13.2,5.95),.6,.5);bundle((-39.8,-11.2,6.),(-19,-11.2,6.),(.17,.11),((0,0,'metal'),(.34,.04,'red')),.5)
     ribbed((-2.8,8.62,2.86),(2.8,8.62,2.86),.42,.26)
     # lights: cold strips high up, red and green under the balconies
     for x,y,c in((-6,-19,COOL),(6,-19,COOL),(0,-13.7,COOL),(-9.6,-8.2,COOL),(9.6,-8.2,COOL),(-9,2,COOL),(9,2,COOL),(-6,9.8,RED),(6,9.8,GREEN),(0,-7,COOL)):tl(x,y,H-.72,c,300 if c==COOL else 260,L=2.2)
@@ -275,7 +275,7 @@ if Z=='lobby':
     for x in(-34,-24):tl(x,-22,6.76,RED if x<-30 else GREEN,70)
     lamp((0,2,H+2.4),MOON,620,1.6)
     rack(-9.6,10.45,0);rack(9.6,10.45,0);barrel(2.0,10.4);barrel(1.3,10.45,'green')
-    marks.update(spawn=[sp(-28,-1.)],yaw=math.pi,pc=[OX(-7.93),.765,-OY(-13.2)],pcr=-math.pi/2,lampAt=[OX(-8.02),.765,-OY(-12.35)],tree=[0,.25,-2],hole=[0,H+.5,-2,4,4.5],mon=[],wreaths=[],stockings=[]);LS=(3072,2048)
+    marks.update(spawn=[sp(-28,-1.)],yaw=math.pi,pc=[OX(-8.03),.765,-OY(-13.75)],pcr=-math.pi/2,lampAt=[OX(-8.06),.765,-OY(-13.02)],tree=[0,.25,-2],hole=[0,H+.5,-2,4,4.5],mon=[],wreaths=[],stockings=[]);LS=(3072,2048)
 if Z=='den': # what is past the two openings: halls and rooms that go on and on, with the big tree somewhere in the middle. The game hangs it at (0, 3.4, -34)
     C=8.;gx=lambda i:i*C;gy=lambda j:-15+C*j;TR=(-19.,-2.2,19.,28.2);plan=[]   # plan = (x0,y0,x1,y1,h,wall,wains,ceil,floor,wh), later ones win the colours
     cell=lambda i,j:abs(i)<=5 and 0<=j<=8 and not(abs(i)<=2 and 2<=j<=5) and (i,j)!=(0,0)

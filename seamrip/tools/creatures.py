@@ -21,50 +21,51 @@ def ape_paint(p, n, col, nm, ro, occ):
         k = np.clip(k, 0, 1)[:, None]; col[:, :3] = col[:, :3] * (1 - k) + np.asarray(c) * occ[:, None] * k; col[:, 3] = col[:, 3] * (1 - k[:, 0]) + tint * k[:, 0]
         if rough is not None: ro[:, 0] = ro[:, 0] * (1 - k[:, 0]) + rough * k[:, 0]
         if flat: nm[:] = nm * (1 - k * flat) + np.array([0, 0, 1.]) * k * flat
-    def patch(d, on):  # cream fur with a soft worn edge: a pale lip, then a thin shadow
-        e = d + wob; put(on * (1 - ss(.0, .005, abs(e - .005))) * .5, lin('#4a4444'), 1.); put(on * (1 - ss(-.0012, .0012, e)), lin('#f3ede0') * grain[:, None]); put(on * (1 - ss(0, .006, abs(e + .008))) * .3, lin('#b9ad98'))
+    fray = .0022 * np.sin(x * 260 + 5 * np.sin(y * 190)) + .0018 * np.sin(y * 300 + 4 * np.sin(x * 230)); mott = 1 + .1 * np.sin(x * 330 + 5 * np.sin(y * 260)) * np.sin(y * 410 + 4 * np.sin(x * 290))
+    def patch(d, on, c='#f3ede0', edge='#b9ad98', worn=0.):  # felt with a worn edge: a thin dark seam, then a dirty rim
+        e = d + wob + fray * worn; put(on * (1 - ss(.0, .005, abs(e - .005))) * .5, lin('#4a4444'), 1.); put(on * (1 - ss(-.0012, .0012, e)), lin(c) * (grain * (1 + (mott - 1) * worn))[:, None]); put(on * (1 - ss(0, .008 + .002 * worn, abs(e + .004))) * (.3 + .35 * worn), lin(edge))
     # belly: a tall rounded slab
-    patch(((ax / .104) ** 3 + (abs(y - .232) / .165) ** 3) ** (1 / 3) * .104 - .104, (z > .02) * (y < .43))
+    patch(((ax / .138) ** 3.2 + (abs(y - .235) / .165) ** 3.2) ** (1 / 3.2) * .138 - .138, (z > .0) * (y < .43), '#cbc3b6', '#645a50', 1.3)
     # face: two brow lobes, a waist, a wide muzzle and the whole chin
-    h = (y > .465) * (z > .0); up = np.hypot((ax - .052) / 1.12, (y - .645) / .98) - .058; mid = np.maximum(ax - .098, abs(y - .6) - .05); lo = (np.hypot(ax / .112, (y - .545) / .092) - 1) * .092
-    k = .02; sm = lambda a, b: (lambda q: b * (1 - q) + a * q - k * q * (1 - q))(np.clip(.5 + .5 * (b - a) / k, 0, 1)); patch(sm(sm(up, mid), lo), h)
-    put((y > .48) * (n[:, 2] > .25) * (1 - ss(-.0015, .0015, np.hypot((ax - .158) / .0225, (y - .612) / .039) * .03 - .03 + wob)) * (ax > .136), lin('#e9e0cf') * grain[:, None])
+    h = (y > .465) * (z > .0); up = np.hypot((ax - .056) / 1.14, (y - .645) / .98) - .06; mid = np.maximum(ax - .098, abs(y - .6) - .05); lo = (np.hypot(ax / .112, (y - .545) / .092) - 1) * .092
+    k = .02; sm = lambda a, b: (lambda q: b * (1 - q) + a * q - k * q * (1 - q))(np.clip(.5 + .5 * (b - a) / k, 0, 1)); patch(sm(sm(up, mid), lo) - .003, h, '#fbf8f2', '#a9a097', .35)
+    ear = np.hypot((ax - .172) / .03, (y - .612) / .05) * .036 - .036 + wob + fray; eon = (y > .48) * (n[:, 2] > .15) * (ax > .141); put(eon * (1 - ss(-.0015, .0015, ear)), lin('#d6cfc4') * (grain * mott)[:, None]); put(eon * (1 - ss(0, .01, abs(ear + .003))) * .45, lin('#857a6e'))
     f = h * (z > .06); aa = lambda d, w=.0007: 1 - ss(-w, w, d)
-    ex = ax - .05; ey = y - .636; top = .0165 * np.sqrt(np.clip(1 - (ex / .0305) ** 2, 0, 1)); eye = np.maximum(np.maximum(abs(ex) - .0305, ey - top), -ey - .013 - .004 * np.sqrt(np.clip(1 - (ex / .0305) ** 2, 0, 1)))
-    put(f * aa(eye, .0012), lin('#a19d9a'), 0, .5, 1.)
-    pw = .0155; pup = np.maximum(np.maximum(abs(ex + .001) - pw, -ey - .012), ey + .002 - .0145 * np.sqrt(np.clip(1 - ((ex + .001) / pw) ** 2, 0, 1))); put(f * aa(pup), lin('#050505'), 0, .45, 1.)
+    ex = ax - .054; ey = y - .632; top = .0165 * np.sqrt(np.clip(1 - (ex / .0305) ** 2, 0, 1)); eye = np.maximum(np.maximum(abs(ex) - .0305, ey - top), -ey - .013 - .004 * np.sqrt(np.clip(1 - (ex / .0305) ** 2, 0, 1)))
+    put(f * aa(eye, .0012), lin('#c4c0bb'), 0, .5, 1.)
+    pw = .0182; pup = np.maximum(np.maximum(abs(ex + .001) - pw, -ey - .012), ey + .002 - .0145 * np.sqrt(np.clip(1 - ((ex + .001) / pw) ** 2, 0, 1))); put(f * aa(pup), lin('#050505'), 0, .45, 1.)
     put(f * aa(abs(ey - top) - .0019 - .0008 * np.clip(ex / .03, 0, 1)) * (abs(ex) < .0315), lin('#1b1614'), 0, .8)   # upper lid
     put(f * aa(np.hypot((ax - .0205) / .85, y - .5735) - .0052), lin('#0c0908'), 0, .9)
-    my = .527 + .022 * (np.clip(ax / .05, 0, 1) ** 1.6); put(f * aa(abs(y - my) - .0029 * (1 - .6 * np.clip(ax / .05, 0, 1)) - .0004) * (ax < .05), lin('#140d0c'), 0, .9)
+    my = .527 + .022 * (np.clip(ax / .05, 0, 1) ** 1.6); put(f * aa(abs(y - my) - .0029 * (1 - .6 * np.clip(ax / .05, 0, 1)) - .0004) * (ax < .05), lin('#140d0c'), 0, .9); put(f * aa(np.maximum(y - my, .504 + .04 * ax / .043 - y)) * (ax < .043), lin('#0d0808'), 0, .9)   # a small open grin, pointed at the chin
 
 def ape():
     """The player: a legless ape, round head, big ears, tall cream belly, thick three-finger arms."""
     m = Model('ape'); m.paint = ape_paint
-    m.mat('fur', '#a9a9a9', '#f4f4f4', 7, .0011, 105, 95, .96, mask=1); m.mat('soft', '#a9a9a9', '#f4f4f4', 7, .0004, 120, 95, .92, mask=1)
+    m.mat('fur', '#8f8f8f', '#f0f0f0', 7, .00035, 150, 420, .96, mask=1); m.mat('soft', '#8f8f8f', '#f0f0f0', 7, .0001, 150, 420, .92, mask=1)
     m.bone('root', (0, .2, 0)); m.bone('chest', (0, .33, 0), 'root'); m.bone('head', (0, .475, 0), 'chest'); m.bone('jaw', (0, .52, .05), 'head')
     m.bone('uarmL', (.125, .4, 0), 'chest', True); m.bone('larmL', (.36, .39, -.01), 'uarmL', True); m.bone('handL', (.6, .385, 0), 'larmL', True)
-    for n, z in (('f1', .021), ('f2', -.021)): m.bone(n + 'aL', (.68, .389, z), 'handL', True); m.bone(n + 'bL', (.736, .391, z * 1.1), n + 'aL', True)
+    for n, z in (('f1', .021), ('f2', -.021)): m.bone(n + 'aL', (.68, .389, z), 'handL', True); m.bone(n + 'bL', (.742, .391, z * 1.45), n + 'aL', True)
     m.bone('taL', (.616, .379, .032), 'handL', True); m.bone('tbL', (.664, .373, .064), 'taL', True)
     # pear-shaped body that ends in a round seat
-    m.ell((0, .335, -.004), (.15, .135, .12), 'fur', 'chest'); m.ell((0, .2, 0), (.158, .15, .14), 'fur', 'root', .07); m.ell((0, .09, 0), (.12, .055, .108), 'fur', 'root', .05)
-    m.ell((0, .24, .07), (.112, .17, .066), 'soft', 'root', .03)
-    m.ell((.128, .4, -.004), (.077, .07, .074), 'fur', 'chest', .045, mir=True); m.ell((0, .44, -.012), (.075, .055, .07), 'fur', 'chest', .05)
+    m.ell((0, .33, -.006), (.168, .14, .132), 'fur', 'chest'); m.ell((0, .195, 0), (.186, .165, .156), 'fur', 'root', .07); m.ell((0, .085, 0), (.142, .062, .122), 'fur', 'root', .05)
+    m.ell((0, .23, .078), (.134, .172, .078), 'soft', 'root', .03)
+    m.ell((.138, .385, -.004), (.086, .084, .082), 'fur', 'chest', .045, mir=True); m.ell((0, .44, -.012), (.075, .055, .07), 'fur', 'chest', .05)
     # thick upper arm, heavy forearm, soft wrist
-    m.chain([(.125, .4, 0), (.24, .396, -.008), (.36, .39, -.01)], [.07, .064, .063], 'fur', 'uarmL', .03, True)
-    m.chain([(.36, .39, -.01), (.44, .388, -.006), (.52, .387, -.002), (.6, .385, 0)], [.063, .063, .056, .046], 'fur', 'larmL', .03, True)
+    m.chain([(.125, .4, 0), (.24, .396, -.008), (.36, .39, -.01)], [.078, .073, .071], 'fur', 'uarmL', .03, True)
+    m.chain([(.36, .39, -.01), (.44, .388, -.006), (.52, .387, -.002), (.6, .385, 0)], [.071, .076, .068, .05], 'fur', 'larmL', .03, True)
     m.ell((.65, .386, .001), (.06, .027, .048), 'fur', 'handL', .024, mir=True); m.ell((.688, .398, .001), (.02, .015, .04), 'fur', 'handL', .014, mir=True)
-    for f, z, a in (('f1', .0215, .004), ('f2', -.0215, -.004)): m.chain([(.67, .389, z), (.708, .3915, z + a * .4), (.737, .3915, z + a * .8)], [.0245, .0225, .0222], 'fur', f + 'aL', .007, True); m.chain([(.737, .3915, z + a * .8), (.768, .388, z + a), (.802, .38, z + a), (.822, .371, z + a)], [.0222, .0212, .0188, .0152], 'fur', f + 'bL', .006, True)
-    m.chain([(.606, .38, .02), (.638, .376, .05), (.662, .373, .064)], [.0265, .0235, .0218], 'fur', 'taL', .013, True); m.chain([(.662, .373, .064), (.688, .369, .072), (.712, .362, .077)], [.0218, .02, .0155], 'fur', 'tbL', .006, True)
+    for f, z, a in (('f1', .0215, .004), ('f2', -.0215, -.004)): m.chain([(.665, .389, z), (.708, .3915, z + a * 1.2), (.742, .3915, z + a * 2.3)], [.0265, .0242, .0226], 'fur', f + 'aL', .012, True); m.chain([(.742, .3915, z + a * 2.3), (.784, .389, z + a * 3.6), (.822, .384, z + a * 4.8), (.85, .377, z + a * 5.6)], [.0226, .0196, .0158, .0115], 'fur', f + 'bL', .006, True)
+    m.chain([(.606, .38, .02), (.638, .376, .05), (.662, .373, .064)], [.0265, .0235, .0218], 'fur', 'taL', .013, True); m.chain([(.662, .373, .064), (.694, .369, .077), (.724, .363, .089)], [.0218, .0188, .0128], 'fur', 'tbL', .006, True)
     # head: a smooth egg with a full round muzzle and big ears; everything on it is painted
     m.ell((0, .62, -.012), (.14, .138, .13), 'fur', 'head', .03); m.ell((0, .565, .0), (.126, .09, .112), 'fur', 'head', .05)
-    m.ell((.153, .612, -.012), (.033, .05, .017), 'soft', 'head', .012, rot=(0, 24, -5), mir=True); m.ell((.159, .612, .008), (.018, .032, .009), 'soft', 'head', .006, rot=(0, 24, -5), mir=True, cut=True)
+    m.ell((.162, .612, -.012), (.041, .061, .018), 'soft', 'head', .012, rot=(0, 20, -5), mir=True); m.ell((.17, .612, .009), (.022, .04, .008), 'soft', 'head', .006, rot=(0, 24, -5), mir=True, cut=True)
     m.ell((.046, .642, .074), (.066, .056, .046), 'soft', 'head', .03, mir=True); m.ell((0, .552, .062), (.1, .07, .078), 'soft', 'head', .035); m.ell((0, .528, .06), (.084, .052, .07), 'soft', 'jaw', .03)
     return m, dict(voxel=.0042, tris=5200, tex=2048, tau=.016, ao=.6)
 
 def arm():
     """First-person right arm. Wrist at the origin, fingers +Z, thumb +X, palm -Y. The left one is mirrored at load."""
     m = Model('arm') # one colour all over: a gorilla's long tapered fingers, no pads
-    m.mat('fur', '#a9a9a9', '#f4f4f4', 7, .0009, 130, 120, .96, mask=1); m.mat('crease', '#5c5c5c', '#7a7a7a', 0, 0, 1, 20, .95, mask=1)
+    m.mat('fur', '#8f8f8f', '#f0f0f0', 7, .0003, 170, 460, .96, mask=1); m.mat('crease', '#5c5c5c', '#7a7a7a', 0, 0, 1, 20, .95, mask=1)
     B = m.bone; B('uarm', (0, 0, -.66)); B('larm', (0, 0, -.33), 'uarm'); B('hand', (0, 0, 0), 'larm')
     B('f1a', (.021, .004, .082), 'hand'); B('f1b', (.0235, .006, .138), 'f1a'); B('f2a', (-.021, .004, .08), 'hand'); B('f2b', (-.0235, .006, .133), 'f2a'); B('ta', (.034, -.006, .016), 'hand'); B('tb', (.064, -.012, .064), 'ta')
     m.chain([(0, 0, -.74), (0, .002, -.52), (0, 0, -.35)], [.07, .066, .063], 'fur', 'uarm', .03)
@@ -74,8 +75,8 @@ def arm():
     for s, b, k in ((1, 'f1', 1.), (-1, 'f2', .96)):
         x = lambda v: s * v; z = lambda v: .08 + (v - .08) * k
         m.chain([(x(.021), .004, .07), (x(.0225), .009, z(.108)), (x(.0235), .007, z(.138))], [.0245, .0222, .0225], 'fur', b + 'a', .008)
-        m.chain([(x(.0235), .007, z(.138)), (x(.0242), .003, z(.168)), (x(.0244), -.004, z(.194)), (x(.024), -.012, z(.214))], [.0225, .0205, .019, .0155], 'fur', b + 'b', .005)
-    m.chain([(.03, -.006, .006), (.05, -.01, .036), (.064, -.012, .064)], [.0265, .023, .0215], 'fur', 'ta', .014); m.chain([(.064, -.012, .064), (.072, -.016, .09), (.075, -.021, .112)], [.0215, .0192, .0155], 'fur', 'tb', .005)
+        m.chain([(x(.0235), .007, z(.138)), (x(.0272), .003, z(.17)), (x(.0312), -.003, z(.2)), (x(.0345), -.01, z(.228))], [.0225, .02, .0166, .0118], 'fur', b + 'b', .005)
+    m.chain([(.03, -.006, .006), (.05, -.01, .036), (.064, -.012, .064)], [.0265, .023, .0215], 'fur', 'ta', .014); m.chain([(.064, -.012, .064), (.075, -.016, .092), (.083, -.021, .12)], [.0215, .0184, .0125], 'fur', 'tb', .005)
     return m, dict(voxel=.0026, tris=4200, tex=1024, tau=.01, ao=.35)
 
 def metals(m):
@@ -375,10 +376,9 @@ def gibs():
     m.ell((.6,0,-.02),(.11,.09,.05),'meat','g1',.02);m.cap((.5,.03,-.06),(.7,.03,-.06),.022,.022,'bone','g1',.015)
     pts=[(1.2+math.sin(i*1.05)*.075,math.cos(i*1.7)*.035,math.cos(i*1.05)*.075) for i in range(11)];m.chain(pts,[.028]*11,'gut','g2',.006)
     m.ell((1.8,0,0),(.07,.05,.06),'meat','g3');m.ell((1.83,.02,.02),(.04,.04,.03),'gut','g3',.02);m.ell((1.76,-.01,.02),(.035,.03,.04),'fur','g3',.015)
-    # g4 neck stump, opening upward
-    m.ell((2.4,-.012,0),(.075,.03,.07),'fur','g4',.012);m.ell((2.4,.008,0),(.064,.026,.06),'meat','g4',.012);m.cap((2.4,-.02,-.018),(2.402,.048,-.02),.02,.0225,'bone','g4',.005);m.ell((2.402,.056,-.02),(.011,.014,.011),'meat','g4',.003,cut=True)
-    for i in range(9):a=i*.698;m.chain([(2.4+math.sin(a)*.056,.005,math.cos(a)*.052),(2.4+math.sin(a)*.068,.03+.012*(i%3),math.cos(a)*.064)],[.013,.004],'meat','g4',.01)
-    m.cap((2.418,.0,.022),(2.426,.05,.034),.0095,.0085,'gut','g4',.004);m.cap((2.383,.0,.02),(2.374,.042,.03),.0075,.0065,'gut','g4',.004)
+    # g4 the wound left behind, opening upward
+    m.mat('blood','#5c0206','#8a060c',3,.0016,30,9,.62);m.ell((2.4,-.012,0),(.075,.03,.07),'fur','g4',.012);m.ell((2.4,.004,0),(.069,.03,.064),'blood','g4',.01)  # only blood: smooth and wet, no meat, no bone
+    for i,(a,l) in enumerate(((.3,.05),(1.5,.03),(2.6,.06),(3.7,.035),(4.6,.055),(5.6,.03))):m.chain([(2.4+math.sin(a)*.05,.01,math.cos(a)*.046),(2.4+math.sin(a)*.077,-.012,math.cos(a)*.072),(2.4+math.sin(a)*.079,-.012-l,math.cos(a)*.074)],[.014,.011,.007],'blood','g4',.012)
     # g5 skull shell with face fur still on
     m.ell((3.0,0,0),(.1,.095,.045),'fur','g5');m.ell((3.0,0,-.035),(.082,.078,.045),'meat','g5',.006,cut=True);m.ell((3.0,.0,-.006),(.088,.083,.032),'bone','g5',.004) if 0 else None;m.ell((3.02,-.03,.03),(.05,.04,.03),'face','g5',.01)
     for i in range(7):a=i*.9;m.cap((3.0+math.cos(a)*.088,math.sin(a)*.083,-.008),(3.0+math.cos(a)*.1,math.sin(a)*.096,-.03),.013,.004,'bone','g5',.006)
