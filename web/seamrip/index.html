@@ -21,6 +21,7 @@ body.film.playing::after{content:"";position:fixed;inset:0;pointer-events:none;b
 #btns{position:fixed;right:16px;bottom:26px}#btns button{display:block;margin-top:10px;width:92px;height:62px;padding:0;background:#38224ecc}
 @media(max-width:560px){#menu>div{width:min(94vw,48vh)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#ver{position:fixed;left:0;right:0;top:max(14px,env(safe-area-inset-top));text-align:center;font-size:24px;color:#6fd68c;text-shadow:0 0 6px #000,0 0 3px #000;pointer-events:none}.playing #ver{display:none}
 </style></head><body>
 <canvas id="c" aria-label="Seamrip game view"></canvas><canvas id="ascii" aria-hidden="true"></canvas>
 <div id="hud" role="status"></div><div id="dot"></div><div id="hp" hidden role="img" aria-label="Your health"><i></i><b></b></div>
@@ -30,6 +31,18 @@ E pick a game, settings, leave. G or right click grabs in Fight. F lamp</div>
 <div class="pad" id="joy"><i></i></div><div class="pad" id="btns"><button id="bModes">GAMES</button><button id="bRip">RIP</button><button id="bJump">JUMP</button></div>
 <main id="title"><div id="pct">0%</div><div class="go"><button id="vr" hidden>ENTER VR</button><button id="play" disabled hidden>PLAY ON THIS SCREEN</button><button id="mic">TURN ON MIC</button></div><p id="vrnote">This game is VR only. Put on your headset, open its browser and go to this same page, then press ENTER VR. Very gory. Not for kids.</p></main>
 <div id="menu"><div></div></div>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three-mesh-bvh":"./vendor/three-mesh-bvh.module.js"}}</script>
-<script type="module" src="js/game.js"></script>
+<div id="ver"></div>
+<script>
+// Always the newest game. version.json is never taken from the browser's memory; it names every file by its contents, so a changed file is fetched again and the rest is not.
+(async () => {
+  const SHELL = 1, ask = async () => { try { const r = await fetch('version.json?' + Date.now(), { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } }, V = await ask() || { n: 0, f: {} }, f = V.f, q = new URLSearchParams(location.search);
+  if (V.shell > SHELL && q.get('u') !== String(V.n)) { location.replace('?u=' + V.n); return; } // this page itself is an old copy
+  window.FILE = p => f[p] ? p + '?v=' + f[p] : p;
+  const imports = { three: './' + FILE('vendor/three.module.js'), 'three-mesh-bvh': './' + FILE('vendor/three-mesh-bvh.module.js') }; for (const p in f) if (/^(js|vendor)\/.*\.js$/.test(p)) imports['./' + p] = './' + FILE(p);
+  const add = (type, o) => { const s = document.createElement('script'); s.type = type; Object.assign(s, o); document.body.append(s); }; add('importmap', { textContent: JSON.stringify({ imports }) }); add('module', { src: FILE('js/game.js') });
+  if (V.n) document.querySelector('#ver').textContent = 'UPDATE ' + V.n + (V.what ? ': ' + V.what : '');
+  // a tab left open looks again when you come back to it, and loads the new game unless you are in the middle of playing
+  const again = async () => { if (document.hidden || window.SEAMRIP?.three?.renderer.xr.isPresenting) return; const W = await ask(); if (W && V.n && W.n > V.n) location.replace('?u=' + W.n); }; addEventListener('visibilitychange', again); addEventListener('pageshow', e => e.persisted && again()); setInterval(again, 60000);
+})();
+</script>
 </body></html>

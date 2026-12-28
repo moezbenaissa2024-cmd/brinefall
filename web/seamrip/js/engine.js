@@ -14,14 +14,14 @@ export const load = { done: 0, total: 1, cb: () => {} };
 const texL = new THREE.TextureLoader();
 export const maxAniso = { v: 4 };
 function tex(n, srgb, wrap) {
-  return new Promise((ok, no) => texL.load(`assets/${n}.webp`, t => {
+  return new Promise((ok, no) => texL.load(FILE(`assets/${n}.webp`), t => {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = maxAniso.v; load.done++; load.cb(); ok(t);
   }, undefined, () => no(new Error('missing texture ' + n))));
 }
 async function mesh(n) {
-  const r = await fetch(`assets/${n}.json`); if (!r.ok) throw new Error('missing model ' + n);
+  const r = await fetch(FILE(`assets/${n}.json`)); if (!r.ok) throw new Error('missing model ' + n);
   const j = await r.json(), s = atob(j.b64), u = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
   j.buf = u.buffer; delete j.b64; load.done++; load.cb(); return j;

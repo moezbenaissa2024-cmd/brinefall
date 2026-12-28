@@ -1,7 +1,7 @@
 // Rooms over WebRTC (PeerJS). One player hosts and runs the match; everyone else talks only to the host.
 // Everyone lands in a public room by themselves when they start. Public rooms are PUB1 to PUB6; any other code is a private room.
 const PRE = 'seamrip-v1-', PUB = 6, MAX = 20, wait = ms => new Promise(r => setTimeout(r, ms));
-const lib = () => globalThis.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = ok; s.onerror = () => no(new Error('network library missing')); document.head.append(s); });
+const lib = () => globalThis.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = FILE('vendor/peerjs.min.js'); s.onload = ok; s.onerror = () => no(new Error('network library missing')); document.head.append(s); });
 export class Net {
   constructor(h) { this.h = h; this.role = 'solo'; this.code = ''; this.pub = false; this.links = new Map(); this.busy = false; this.status = 'OFFLINE'; this.n = 0; }
   get host() { return this.role !== 'client'; } get online() { return this.role !== 'solo'; } get size() { return this.role === 'host' ? this.links.size + 1 : this.role === 'client' ? this.count || 2 : 1; }
