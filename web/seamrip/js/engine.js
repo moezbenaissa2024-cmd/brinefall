@@ -72,14 +72,19 @@ const tiles = (col, more) => `{ vec3 nn = normalize(cross(dFdx(vW), dFdy(vW))); 
       vec2 g = vec2(u, vW.y) / .19, c = abs(fract(g) - .5), w = fwidth(g); float line = max(smoothstep(.47 - w.x, .47 + w.x, c.x), smoothstep(.47 - w.y, .47 + w.y, c.y)) * (1. - smoothstep(.25, .8, max(w.x, w.y))), id = fract(sin(dot(floor(g), vec2(12.99, 78.23))) * 43758.5), a = texture2D(uWear, vec2(u, vW.y) * .3).r;
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(${col}) * (.9 + .12 * id) * (.78 + .34 * a), vec3(.13, .14, .16), line * .8), up); }`;
 function scrub(s, n) {
-  const fl = n === 'floor', tl = n === 'wains' || n === 'conc'; if (fl || tl) { s.uniforms.uWear = { value: wearTex() }; s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;'); }
-  s.fragmentShader = (fl || tl ? 'uniform sampler2D uWear; varying vec3 vW;\n' : '') + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n { ${tidy(n)} diffuseColor.rgb *= tidy; }
+  const fl = n === 'floor', tl = n === 'wains' || n === 'conc', wl = n === 'wall' || n === 'ceil'; if (fl || tl || wl) { s.uniforms.uWear = { value: wearTex() }; s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;'); }
+  s.fragmentShader = (fl || tl || wl ? 'uniform sampler2D uWear; varying vec3 vW;\n' : '') + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n { ${tidy(n)} diffuseColor.rgb *= tidy; }
     ${fl ? `{ vec2 q = vW.xz; float r = length((q - vec2(0., -2.)) * vec2(1., 1.15)), a = texture2D(uWear, q * .11 + .4).r, b = texture2D(uWear, q * .47).r, f = texture2D(uWear, q * 2.3).b; // a light dusting of snow under the hole in the roof, flat on the tiles
 float hall = max(step(abs(q.x), 18.) * step(-11., q.y) * step(q.y, 26.), step(-34.1, q.x) * step(q.x, -17.9) * step(8.7, q.y) * step(q.y, 24.)) * step(vW.y, .05), n = a * .55 + b * .33 + f * .12; // the great hall: old tan floor showing through trodden snow
       vec3 tan_ = vec3(.66, .57, .455) * (.62 + .5 * b) * (.9 + .2 * f); diffuseColor.rgb = mix(diffuseColor.rgb, tan_ * (.35 + .65 * dot(diffuseColor.rgb, vec3(.33)) / .5), hall * .8);
       float s = max(smoothstep(.5, .56, n + .34 * (1. - r / 3.4)) * smoothstep(4.6, 2.6, r) * step(vW.y, .05), smoothstep(.45, .50, n) * hall); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72, .77, .85) * (.8 + f * .3), s * (.78 + .2 * b)); }` : ''}
-    ${n === 'wall' ? 'diffuseColor.rgb *= vec3(1.03, 1., .945);' : ''}
-    ${tl ? tiles(n === 'conc' ? '.62, .64, .66' : '.44, .47, .50', n === 'conc' ? `float st = step(9.2, abs(vW.x)) * step(abs(vW.x), 13.) * step(4.4, vW.z) * step(vW.z, 13.) + step(abs(vW.x), 6.8) * step(vW.z, -3.9); up *= step(vW.y, 2.86) * (1. - min(st, 1.));` : '') : ''}`);
+    ${wl ? `{ float desk_ = step(vW.x, -18.65) * step(-2.75, vW.z) * step(vW.z, 8.12) * step(vW.y, 3.55); // the computer room: mid grey plaster and a grey grid overhead
+      ${n === 'ceil' ? 'diffuseColor.rgb *= mix(vec3(.9), vec3(.5, .505, .51), desk_);' : `vec3 q = normalize(cross(dFdx(vW), dFdy(vW))); float u = abs(q.x) > abs(q.z) ? vW.z : vW.x; vec2 p = vec2(u, vW.y); float a = texture2D(uWear, p * .16).r, b = texture2D(uWear, p * .61 + .3).r, f = texture2D(uWear, p * 2.1).b, pit = smoothstep(.60, .72, b * .5 + f * .5);
+      vec3 plaster = diffuseColor.rgb * (.86 + .2 * a) * (.93 + .14 * f), hallc = plaster * vec3(.96, .955, .94) * (1. - .3 * pit);
+      float up_ = step(3.45, vW.y) * step(vW.z, 26.1) * step(abs(vW.x), 34.1), w = fract(u / .3), r = smoothstep(.0, .16, w) - smoothstep(.5, .66, w), post = 1. - smoothstep(.028, .034, abs(fract(u / 3.1 + .5) - .5)); // upstairs: white corrugated sheet between rusty red posts
+      vec3 sheet = vec3(.80, .82, .84) * (.62 + .38 * r) * (.86 + .2 * a) * (1. - .25 * smoothstep(.62, .8, texture2D(uWear, vec2(u * .8, vW.y * .07)).a)); sheet = mix(sheet, vec3(.27, .085, .07) * (.8 + .4 * f), post);
+      diffuseColor.rgb = mix(mix(hallc, sheet, up_), plaster * vec3(.60, .60, .595), desk_);`} }` : ''}
+    ${tl ? tiles(n === 'conc' ? '.62, .62, .60' : '.52, .52, .50', n === 'conc' ? `float st = step(9.2, abs(vW.x)) * step(abs(vW.x), 13.) * step(4.4, vW.z) * step(vW.z, 13.) + step(abs(vW.x), 6.8) * step(vW.z, -3.9); up *= step(.27, vW.y) * step(vW.y, 2.86) * (1. - min(st, 1.));` : '') : ''}`);
 }
 function age(s, n, den) { // den: everything past the openings is filthy except the room with the giant tree
   const paint = ['wall', 'wains', 'red', 'green', 'beige'].includes(n), thing = ['red', 'green', 'beige'].includes(n), k = n === 'ceil' ? .5 : 1, F = x => x.toFixed(3); s.uniforms.uWear = { value: wearTex() };
@@ -163,7 +168,7 @@ const CHAR_HEAD = `#include <common>
   float bn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+1.),f.x),f.y),f.z);}`;
 /** Material for anything alive: baked light probes, team colour, blood, and (shell = true) strands of fur drawn in stacked layers. */
 export function charMat(d, u = probeUniforms(), shell = 0) {
-  const m = new THREE.MeshLambertMaterial({ map: d.c, normalMap: shell ? null : d.n }); m.userData.u = u;
+  const m = new THREE.MeshLambertMaterial({ map: d.c, normalMap: shell ? null : d.n }), plush = /^(ape|arm|gibs)/.test(d.name); m.userData.u = u; if (plush && m.normalMap) m.normalScale.set(.4, .4); // plush = the players, as opposed to monsters
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { uMk: { value: d.m }, uLen: { value: shell }, uN: m.userData.n ??= { value: 8 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb; varying float vLy; uniform float uLen, uN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOb = position; vLy = 0.;' + (shell ? 'vLy = (float(gl_InstanceID) + 1.) / uN; transformed += objectNormal * vLy * uLen; transformed.y -= vLy * vLy * uLen * .45;' : ''));
@@ -171,37 +176,41 @@ export function charMat(d, u = probeUniforms(), shell = 0) {
       .replace('#include <map_fragment>', `mk = texture2D(uMk, vMapUv).rgb;
       ${shell ? `if (mk.b < .6) discard; { vec3 q = vOb * 310., c = floor(q), f = fract(q) - .5; float h = bh(c) * .75 + .3; if (h < vLy || dot(f, f) > .42 * (1.05 - vLy)) discard; }` : ''}
       #include <map_fragment>
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTint, mk.b); diffuseColor.rgb *= 1. + .4 * (1. - mk.b) * smoothstep(.55, .85, diffuseColor.g); 
-      if (uTalk.x + uTalk.y > .01 && vOb.z > .05 && vOb.y > .46 && mk.b < .5) { // a talking face: the eyes open wide, the smile opens into a mouth
-        float ax = abs(vOb.x), e = uTalk.y, o = uTalk.x, aa = max(fwidth(vOb.x) + fwidth(vOb.y), .0004);
-        vec2 q = vec2(ax - .054, vOb.y - .632); float up = step(0., q.y), hh = mix(mix(.0168, .0275, e), mix(.0172, .036, e), up), w = mix(.031, .0375, e), d = (length(q / vec2(w, hh)) - 1.) * hh, k = smoothstep(.02, .2, e);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012,.009,.008), k * (1. - smoothstep(-aa, aa, d - .0036))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55), k * (1. - smoothstep(-aa, aa, d)));
-        float r = mix(.0155, .0185, e); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.002), k * (1. - smoothstep(-aa, aa, length(q) - r))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8), k * (1. - smoothstep(-aa, aa, length(vec2(vOb.x - sign(vOb.x) * .054 + .006, q.y - .007)) - .0042)));
-        float mw = mix(.05, .043, o), t = clamp(ax / mw, 0., 1.), top = .529 + .022 * pow(clamp(ax / .05, 0., 1.), 1.6), bot = top - o * .043 * sqrt(1. - t * t), m = smoothstep(.02, .12, o) * step(ax, mw);
-        float a = min(top - vOb.y, vOb.y - bot); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012,.008,.008), m * smoothstep(-.0025 - aa, -.0025 + aa, a));
-        vec3 c = mix(vec3(.055,.004,.008), vec3(.6,.12,.15), smoothstep(-aa, aa, .019 - length((vOb.xy - vec2(0., bot + .002 + .004 * (1. - o))) / vec2(1.25, 1.)))); diffuseColor.rgb = mix(diffuseColor.rgb, c, m * smoothstep(-aa, aa, a - .0004)); }
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTint, mk.b); diffuseColor.rgb *= 1. + .55 * (1. - mk.b) * smoothstep(.55, .85, diffuseColor.g);
+      ${plush ? `float lw = 0., fa = max(fwidth(vOb.x) + fwidth(vOb.y), .0004) * .7; if (uTalk.x + uTalk.y > .01 && vOb.z > .05 && vOb.y > .455 && vOb.y < .7 && mk.b < .5) { // a talking face: the lids lift a little, the smile opens into a mouth. Same numbers as EYE and MOUTH in tools/creatures.py
+        float ax = abs(vOb.x), e = uTalk.y, o = uTalk.x, y0 = .6265 + .0065 * o, v = (vOb.y - y0) / (.6575 + .0025 * e - y0), k = smoothstep(.05, .5, e), ey = v > 0. ? (pow(pow(abs(ax - .0485) / .0312, 2.9) + pow(v, 2.9), .3448) - 1.) * .026 : 9., ed = max(ey, y0 - vOb.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.36), k * step(abs(ax - .0485), .033) * step(vOb.y, y0) * step(.622, vOb.y)); // the lower lid comes up over the eye
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.66,.635,.59) * (1. - .16 * smoothstep(.55, 1., v)), k * (1. - smoothstep(-fa, fa, ed))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07,.055,.046), .55 * k * smoothstep(.35, .85, v) * (1. - smoothstep(.0006, .0012 + fa, abs(ey))));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.0006), k * (1. - smoothstep(-fa, fa, max(length(vec2(ax - .0472, vOb.y - .6396 - .001 * e)) - .0178, y0 - vOb.y))));
+        float t = clamp(ax / .0585, 0., 1.), tip = mix(.516, .4935, o), top = .527 + .0225 * pow(t, 1.6), bot = min(tip + (.5495 - tip) * t, top - .003 * (1. - t * t * t * t)), m = smoothstep(.0, .1, o), a = min(min(top - vOb.y, vOb.y - bot), .0585 - ax), lip = (.0021 + .0115 * o) * (1. - .85 * t);
+        lw = m * step(vOb.y, top) * smoothstep(-fa, fa, min(vOb.y - bot + lip, .06 - ax)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.5), lw); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.021,.006,.007), vec3(.1,.034,.033), smoothstep(.2, 1., (top - vOb.y) / max(top - bot, .002)) * o), m * smoothstep(-fa, fa, a)); lw *= 1. - m * smoothstep(-fa, fa, a); }` : ''}
       bl = 0.; if (uBlood > 0.) { float q = bn(vOb*vec3(27.,8.,27.))*.62 + bn(vOb*vec3(64.,20.,64.))*.38; float near = 1.-smoothstep(.0,.55,distance(vOb,uSoak)); bl = 1.-smoothstep(.545, .575, q + (1.-uBlood) - near*uBlood*.2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17,.001,.002)*(.6+q*.7), bl*.94); mk.r *= 1.-bl; }`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb*mk.r*uGlow*2.2;')
       .replace('#include <lights_fragment_maps>', `vec3 wN = inverseTransformDirection(normal, viewMatrix), wV = inverseTransformDirection(geometryViewDir, viewMatrix);
-      irradiance += uPA*(.65+.35*wN.y) + uPC*pow(.5+.5*dot(wN,uPD),2.)*1.7;
-      float gz = 1. - clamp(dot(geometryNormal,geometryViewDir), 0., 1.); irradiance += (uPA*1.5+uPC*1.)*gz*gz*gz*(mk.b*.5+.2)*(1.-bl);`)
-      .replace('#include <opaque_fragment>', `float ro = mix(mk.g, .55, bl), gl = (1.-ro)*(1.-ro); vec3 hv = normalize(wV+uPD), rv = reflect(-wV,wN);
-      outgoingLight += gl*(uPC*pow(max(dot(wN,hv),0.),mix(110.,10.,ro))*1.1 + (uPA+uPC*.35)*(.25+.75*smoothstep(-.3,.9,rv.y))*(.05+.1*gz*gz));
-      { vec3 gn = normalize(vNormal) * faceDirection; float ev = 1. - abs(dot(gn, normalize(geometryViewDir))), ew = clamp(fwidth(ev) * 1.2, .01, .2); outgoingLight = mix(outgoingLight, vec3(.86, .88, .9), smoothstep(.88 - ew, .88 + ew, ev) * smoothstep(.1, .4, gn.x * .95 + gn.y * .3) * step(.5, mk.b) * .85 * (1. - bl)); } // a crisp white line along one edge
+      irradiance += uPA*(.65+.35*wN.y) + uPC*pow(.5+.5*dot(wN,uPD),2.)*1.7; ${plush ? 'irradiance *= mix(mix(vec3(.9, .77, .6), vec3(.2, .175, .17), mk.b), vec3(mix(1.3, .86 + .62 * smoothstep(.1, .95, wN.y), mk.b)), smoothstep(mix(-.55, -.95, mk.b), mix(-.04, .5, mk.b), wN.y)); /* light falls from above: bright crown, dark belly and chin */' : ''}
+      float gz = 1. - clamp(dot(geometryNormal,geometryViewDir), 0., 1.); irradiance += (uPA*1.5+uPC*1.)*gz*gz*gz*${plush ? '0.' : '(mk.b*.5+.2)'}*(1.-bl);`)
+      .replace('#include <opaque_fragment>', `float ro = mix(mk.g, .5, bl), gl = (1.-ro)*(1.-ro); vec3 hv = normalize(wV+uPD), rv = reflect(-wV,wN);
+      outgoingLight += gl*(1.-.75*bl)*(uPC*pow(max(dot(wN,hv),0.),mix(110.,10.,ro))*1.1 + (uPA+uPC*.35)*(.25+.75*smoothstep(-.3,.9,rv.y))*(.05+.1*gz*gz));
+      ${plush ? `{ vec3 gn = normalize(vNormal) * faceDirection, am = min((uPA + uPC * .45) * 1.25, vec3(1.)); float ev = 1. - abs(dot(gn, normalize(geometryViewDir)));
+        outgoingLight = mix(outgoingLight, am, lw * .92 * (1. - bl)); outgoingLight = mix(outgoingLight, am * 1.05, pow(ev, 3.) * (.08 + .13 * mk.b) * (1. - bl)); } // short hair catches the light all round the edge` : ''}
       if (uGhost > .5) { if (mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.) < 1.) discard; float gr = pow(1.-abs(dot(geometryNormal,geometryViewDir)),1.4), sc = .75+.25*sin(vOb.y*260.-uTime*6.); outgoingLight = (mix(vec3(.02,.16,.42), vec3(.25,1.,1.5), gr) + dot(diffuseColor.rgb,vec3(.33))*vec3(.0,.35,.6)*(1.-mk.b*.6))*sc; }
       if (uMark > 0.) outgoingLight = mix(outgoingLight, vec3(1.,.1,.07), uMark*(.25+gz*.75));
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'char' + (shell ? 'F' : ''); return m;
+  m.customProgramCacheKey = () => 'char' + (shell ? 'F' : '') + (plush ? 'P' : ''); return m;
 }
-const LAYERS = {}; // smooth plush: no strands
+function rimMat(u) {
+  const m = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide }); m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.); { vec3 q = -normalize(transformedNormal); float k = smoothstep(-.05, .45, dot(q.xy, vec2(.9, .43))), w = k * clamp(-mvPosition.z * .0048, .0035, .03); mvPosition.xy += normalize(q.xy + vec2(.3, .1)) * w; mvPosition.z -= .004 * (1. - k); } gl_Position = projectionMatrix * mvPosition;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPA, uPC; uniform float uGhost;').replace('#include <opaque_fragment>', 'if (uGhost > .5 || 1. / gl_FragCoord.w < .34) discard; outgoingLight = vec3(.97) * clamp(dot((uPA + uPC * .45) * 1.25, vec3(.5)), .5, 1.);\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = () => 'rim'; return m;
+}
 export const defs = {};
-// A forearm turns along its whole length, like a real one. Four extra bones share the wrist's twist, so the wrist never pinches shut
+const TW = 9; // A forearm turns along its whole length, like a real one. These extra bones share the wrist's twist, so the wrist never pinches shut
 function twistBones(j, P, B, W) {
-  const id = Object.fromEntries(j.bones.map((b, i) => [b[0], i])), arms = []; for (const s of ['', 'L', 'R']) { const l = id['larm' + s], h = id['hand' + s]; if (l === undefined || h === undefined) continue; const a = V3(...j.bones[l][1]), d = V3(...j.bones[h][1]).sub(a), first = j.bones.length; for (let k = 1; k < 5; k++) j.bones.push([`larm${s}_${k}`, j.bones[l][1].slice(), l]); arms.push([l, a, d, d.lengthSq(), first, h]); }
+  const id = Object.fromEntries(j.bones.map((b, i) => [b[0], i])), arms = []; for (const s of ['', 'L', 'R']) { const l = id['larm' + s], h = id['hand' + s]; if (l === undefined || h === undefined) continue; const a = V3(...j.bones[l][1]), d = V3(...j.bones[h][1]).sub(a), first = j.bones.length; for (let k = 1; k <= TW; k++) j.bones.push([`larm${s}_${k}`, j.bones[l][1].slice(), l]); arms.push([l, a, d, d.lengthSq(), first, h]); }
   const p = V3(); for (let i = 0; i < j.nv; i++) for (const [l, a, d, dd, first, h] of arms) {
     let w = 0; const m = new Map(); for (let k = 0; k < 4; k++) { const b = B[i * 4 + k], v = W[i * 4 + k]; if (!v) continue; if (b === l) w += v; else m.set(b, (m.get(b) || 0) + v); } if (!w) continue;
-    const t = clamp(p.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).sub(a).dot(d) / dd, 0, 1) * 4, k = Math.min(3, Math.floor(t)), f = t - k, node = q => q ? first + q - 1 : l; for (const [q, v] of [[k, w * (1 - f)], [k + 1, w * f]]) if (v > 0) m.set(node(q), (m.get(node(q)) || 0) + v);
+    const t = clamp(p.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).sub(a).dot(d) / dd, 0, 1) * TW, k = Math.min(TW - 1, Math.floor(t)), f = t - k, node = q => q ? first + q - 1 : l; for (const [q, v] of [[k, w * (1 - f)], [k + 1, w * f]]) if (v > 0) m.set(node(q), (m.get(node(q)) || 0) + v);
     const L = [...m].sort((x, y) => y[1] - x[1]).slice(0, 4), sum = L.reduce((s, x) => s + x[1], 0); let left = 255; for (let k = 3; k >= 0; k--) { const v = L[k] ? (k ? Math.round(L[k][1] / sum * 255) : left) : 0; B[i * 4 + k] = L[k] ? L[k][0] : 0; W[i * 4 + k] = v; left -= v; } }
 }
 export async function loadCreature(n) {
@@ -230,10 +239,10 @@ export class Rig {
     const d = this.def = defs[name]; this.root = new THREE.Group(); this.mat = charMat(d); this.u = this.mat.userData.u;
     const s = this.mesh = new THREE.SkinnedMesh(d.geo, this.mat); this.b = {}; this.rest = {}; const L = [];
     for (const [n, p, par] of d.bones) { const b = new THREE.Bone(); b.name = n; const q = par < 0 ? [0, 0, 0] : d.bones[par][1]; b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); this.rest[n] = V3(...p); (par < 0 ? s : L[par]).add(b); L.push(b); this.b[n] = b; b.userData.r = b.position.clone(); }
-    s.updateMatrixWorld(true); s.bind(new THREE.Skeleton(L)); s.frustumCulled = false; this.root.add(s); this.root.scale.setScalar(scale); this.scale = scale; this.pt = rand(.3); this.pcol = [new THREE.Color(), new THREE.Color(), V3(0, 1, 0)];
+    s.updateMatrixWorld(true); s.bind(new THREE.Skeleton(L)); s.frustumCulled = false; this.root.add(s); if (/^(ape|arm)/.test(name)) { const h = this.rim = new THREE.SkinnedMesh(d.geo, rimMat(this.u)); h.bind(s.skeleton, s.bindMatrix); h.frustumCulled = false; h.raycast = () => {}; s.add(h); } this.root.scale.setScalar(scale); this.scale = scale; this.pt = rand(.3); this.pcol = [new THREE.Color(), new THREE.Color(), V3(0, 1, 0)];
   }
   untwist(s, axis) { // hand the wrist's roll out along the forearm. The angle is followed past half a turn instead of snapping round
-    const b = this.b, q = b['hand' + s].quaternion; if (!b[`larm${s}_1`]) return; let a = 2 * Math.atan2(q[axis], q.w); const T = this.tw ??= {}, o = T[s] ?? 0; while (a - o > Math.PI) a -= 2 * Math.PI; while (a - o < -Math.PI) a += 2 * Math.PI; if (Math.abs(a) > 4.4) a -= Math.sign(a) * 2 * Math.PI; T[s] = a; for (let k = 1; k < 5; k++) b[`larm${s}_${k}`].rotation[axis] = a * k / 4;
+    const b = this.b, q = b['hand' + s].quaternion; if (!b[`larm${s}_1`]) return; let a = 2 * Math.atan2(q[axis], q.w); const T = this.tw ??= {}, o = T[s] ?? 0; while (a - o > Math.PI) a -= 2 * Math.PI; while (a - o < -Math.PI) a += 2 * Math.PI; if (Math.abs(a) > 4.4) a -= Math.sign(a) * 2 * Math.PI; T[s] = a; for (let k = 1; k <= TW; k++) b[`larm${s}_${k}`].rotation[axis] = a * k / TW;
   }
   pose(b, p, q) { // model-space pose of a bone
     const ch = []; for (let o = b; o && o !== this.mesh; o = o.parent) ch.unshift(o);
@@ -371,9 +380,9 @@ export class Gore {
   }
   init() { // 0 chunk 1 ribs 2 gut 3 meat 4 neck stump 5 skull shell 6 eye | 7 head 8 left arm 9 right arm 10 lower torso
     const g = defs.gibs, a = defs.ape; for (let k = 0; k < 7; k++) this.pieces.push([subGeo(g, (b, x) => Math.abs(x - k * .6) < .3, [k * .6, 0, 0]), g, [1.3, 1.3, 1.3, 1.3, 1.35, 1.35, 1.35][k], k === 6 ? .035 : .07]);
-    this.pieces.push([subGeo(a, b => b === 'head' || b === 'jaw', [0, .605, 0]), a, 1.5, .15], [subGeo(a, b => /larmL|handL|f[12][ab]L|t[ab]L/.test(b), [.5, .385, 0]), a, 1.5, .06], [subGeo(a, b => /larmR|handR|f[12][ab]R|t[ab]R/.test(b), [-.5, .385, 0]), a, 1.5, .06], [subGeo(a, b => b === 'root', [0, .2, 0]), a, 1.5, .14], [subGeo(a, b => b === 'handL', [.68, .385, 0]), a, 1.5, .06], [subGeo(a, b => b === 'handR', [-.68, .385, 0]), a, 1.5, .06]);
+const at = (n, d = 0) => { const p = a.bones.find(b => b[0] === n)[1]; return [p[0] + Math.sign(p[0]) * d, p[1], p[2]]; }, K = 1.58; /* K = APE in actors.js */ this.pieces.push([subGeo(a, b => b === 'head' || b === 'jaw', [0, .605, 0]), a, K, .15], [subGeo(a, b => /larmL|handL|f[12][ab]L|t[ab]L/.test(b), at('larmL', .2)), a, K, .06], [subGeo(a, b => /larmR|handR|f[12][ab]R|t[ab]R/.test(b), at('larmR', .2)), a, K, .06], [subGeo(a, b => b === 'root', [0, .2, 0]), a, K, .14], [subGeo(a, b => /^(hand|f[12][ab]|t[ab])L/.test(b), at('handL', .06)), a, K, .05], [subGeo(a, b => /^(hand|f[12][ab]|t[ab])R/.test(b), at('handR', .06)), a, K, .05]);
   }
-  piece(k, col, z, p, s = 1) { const [g, d, sc, r] = this.pieces[k], m = new THREE.Mesh(g, charMat(d)); m.scale.setScalar(sc * s); m.position.copy(p); const u = m.material.userData.u; if (col) u.uTint.value.copy(col); if (k > 6) { u.uBlood.value = .55; } const pr = [new THREE.Color(), new THREE.Color(), V3(0, 1, 0)]; probe(z, p, pr); u.uPA.value.copy(pr[0]); u.uPC.value.copy(pr[1]); u.uPD.value.copy(pr[2]); m.userData.r = r; return m; }
+  piece(k, col, z, p, s = 1) { const [g, d, sc, r] = this.pieces[k], m = new THREE.Mesh(g, charMat(d)); m.scale.setScalar(sc * s); m.position.copy(p); const u = m.material.userData.u; if (col) u.uTint.value.copy(col); if (k > 6) { u.uBlood.value = .78; } const pr = [new THREE.Color(), new THREE.Color(), V3(0, 1, 0)]; probe(z, p, pr); u.uPA.value.copy(pr[0]); u.uPC.value.copy(pr[1]); u.uPD.value.copy(pr[2]); m.userData.r = r; return m; }
   toss(k, col, z, p, v, s = 1) { if (k < 7) { this.spray(p, 14, 3.4, _t.copy(v).normalize().clone()); return; } /* blood in place of meat, bone and gut */ const m = this.piece(k, col, z, p, s); this.scene.add(m); this.gibs.push({ m, r: m.userData.r * s, v, w: V3(rand(-9, 9), rand(-9, 9), rand(-9, 9)), t: 0, d: .1 }); while (this.gibs.length > 70) this.drop(0); }
   splash(z, p, dirs, far = 3.4, a = 1.4, b = 2.4) { for (const d of dirs) { const h = ray(z, p, d.normalize(), far); if (h) { const n = h.face.normal.clone(); if (n.dot(d) > 0) n.negate(); this.decal(h.point, n, rand(a, b)); } } }
   headshot(z, p, col, dir) { // out through the back: the face stays on

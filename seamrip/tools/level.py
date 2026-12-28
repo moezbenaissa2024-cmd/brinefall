@@ -8,6 +8,7 @@ Z=sys.argv[1];SPP=int(os.environ.get('SPP','64'));rnd=random.Random(3)
 bpy.ops.wm.read_factory_settings(use_empty=True);S=bpy.context.scene
 MATS={'floor':(.33,.34,.33),'conc':(.27,.27,.26),'wall':(.55,.52,.45),'wains':(.09,.12,.16),'ceil':(.5,.5,.47),'brick':(.5,.52,.5),'metal':(.3,.31,.32),'dark':(.035,.035,.04),'wood':(.25,.13,.06),'felt':(.02,.14,.05),'snow':(.8,.86,.9),'beige':(.5,.46,.37),'red':(.35,.04,.04),'green':(.05,.2,.1),'card':(.33,.21,.11),'cloth':(.2,.18,.22),'yarn':(.4,.03,.04),'eWhite':(.85,.94,1),'eWarm':(1,.72,.4),'eRed':(1,.1,.05),'eGreen':(.2,1,.45),'eBlue':(.3,.55,1),'dirt':(.16,.12,.1),'bark':(.17,.14,.13)}
 MN=list(MATS)
+if Z=='lobby':MATS.update(wall=(.36,.36,.35),ceil=(.32,.32,.32))
 M={}
 for n,c in MATS.items():
     m=bpy.data.materials.new(n);m.use_nodes=True;b=m.node_tree.nodes['Principled BSDF'];b.inputs['Base Color'].default_value=(*c,1);b.inputs['Roughness'].default_value=.8
@@ -104,19 +105,25 @@ def vent(pts):
     for (a,b),(c,d) in zip(pts,pts[1:]):rm(min(a,c)-.55,min(b,d)-.55,max(a,c)+.55,max(b,d)+.55,1.35,'metal',None,'metal','metal')
 def pillar(x,y,h,s=.7):
     rbox((s,s,h+.1),'conc',Tr(x,y,h/2),.05,2)
+    if Z=='lobby':rbox((s+.07,s+.07,.26),'conc',Tr(x,y,.13),.02,1);return
     for q in((-1,-1),(1,-1),(-1,1),(1,1)):rbox((.09,.09,1.1),'dark',Tr(x+q[0]*s*.485,y+q[1]*s*.485,.55),.015,1)
 def box(x,y,z,s,a=0,mat='card'):
     T=Tr(x,y,z+s[2]/2,a);rbox(s,mat,T,.012,1)
     if mat=='card':rbox((s[0]*.16,s[1]+.006,s[2]+.006),'beige',T,.004,1)
-def rack(x,y,a=0,L=2.6,h=2.7,fill=.75):
+def panelight(x,y,z,c=COOL,e=60,a=0,L=1.3):
+    """a flat light panel set into the ceiling grid"""
+    T=Tr(x,y,z,a);rbox((L+.06,.66,.03),'metal',T@Matrix.Translation((0,0,-.012)),.005,1)
+    for q in(-1,1):rbox((L-.02,.27,.03),EM(c),T@Matrix.Translation((0,q*.15,-.02)),.004,1)
+    lamp((x,y,z-.42),c,e,.34)
+def rack(x,y,a=0,L=2.6,h=2.7,fill=.75,mats=('card','card','card','cloth','red','green'),mt='metal'):
     T=Tr(x,y,0,a)
     for sx in(-1,1):
-        for sy in(-1,1):rbox((.07,.07,h),'metal',T@Matrix.Translation((sx*L/2,sy*.36,h/2)),.01,1)
+        for sy in(-1,1):rbox((.07,.07,h),mt,T@Matrix.Translation((sx*L/2,sy*.36,h/2)),.01,1)
     for k in range(4):
-        z=.16+k*(h-.3)/3;rbox((L+.05,.82,.05),'metal',T@Matrix.Translation((0,0,z)),.01,1);q=-L/2+.32
+        z=.16+k*(h-.3)/3;rbox((L+.05,.82,.05),mt,T@Matrix.Translation((0,0,z)),.01,1);q=-L/2+.32
         while q<L/2-.2:
             s=(rnd.uniform(.34,.62),rnd.uniform(.4,.66),rnd.uniform(.25,.58))
-            if rnd.random()<fill:p=T@Vector((q+s[0]/2-.1,rnd.uniform(-.06,.06),z+.03));box(p.x,p.y,p.z,s,a+rnd.uniform(-7,7),rnd.choice(['card','card','card','cloth','red','green']))
+            if rnd.random()<fill:p=T@Vector((q+s[0]/2-.1,rnd.uniform(-.06,.06),z+.03));box(p.x,p.y,p.z,s,a+rnd.uniform(-7,7),rnd.choice(mats))
             q+=s[0]+rnd.uniform(.03,.2)
 def desk(x,y,a=0,w=1.6,mess=True):
     T=Tr(x,y,0,a);rbox((w,.8,.05),'beige',T@Matrix.Translation((0,0,.74)),.015,2)
@@ -238,7 +245,9 @@ if Z=='lobby':
     for k in range(5):t=k*1.2566+.3;c,s_=math.cos(t),math.sin(t);tube([(T@Vector((0,0,.14)))[:],(T@Vector((.32*c,.32*s_,.085)))[:]],[.034,.022],'dark',7);tube([(T@Vector((.32*c-.022*s_,.32*s_+.022*c,.034)))[:],(T@Vector((.32*c+.022*s_,.32*s_-.022*c,.034)))[:]],.034,'dark',10)
     lamp((OX(-6.6),OY(-13.75),1.5),WARM,7,.07)
     for x in(-4,0,4):
-        for y in(-12.4,-17.):tl(OX(x),OY(y),3.46,COOL,64,90)
+        for y in(-12.4,-17.):panelight(OX(x),OY(y),3.49,COOL,50,90)
+    for y in(-11.6,-14.4):rack(OX(6.28),OY(y),90,2.5,2.75,.5,('card',),'dark') # steel shelves with cardboard boxes
+    for px,py,pz,ps,pa in((-6.2,-19.35,0,.72,3),(-6.22,-19.38,.72,.66,-6),(-5.3,-19.4,0,.6,9)):box(OX(px),OY(py),pz,(ps,ps*.9,ps),pa)
     # wide balconies all the way round, tiled underneath
     def gallery(x0,y0,x1,y1):deck(x0,y0,x1,y1,3.4,.2);rbox((x1-x0-.1,y1-y0-.1,.05),'ceil',Tr((x0+x1)/2,(y0+y1)/2,3.17),.005,1)
     gallery(-18,-26,-13,11);gallery(13,-26,18,11);gallery(-13,-26,13,-21.5);gallery(-13,8.8,13,11);gallery(-34,-24,-17.95,-19.6)
@@ -278,6 +287,9 @@ if Z=='lobby':
     for x in(-30,-22):tl(x,-14.6,6.16,COOL,120)
     for x in(-30,-22):tl(x,-22,6.16,RED if x<-25 else GREEN,80)
     lamp((0,2,H+2.4),MOON,620,1.6)
+    for s in(-1,1): # pairs of white pipes running up the walls
+        for y in((-13.4,4.6) if s>0 else(-5.2,4.6)):
+            for q,rr in((0,.075),(.24,.055)):pipe([(s*17.86,y+q,0),(s*17.86,y+q,2.78-q),(s*17.86,y+3.2,2.78-q)],rr)
     rack(-9.6,10.45,0);rack(9.6,10.45,0);barrel(2.0,10.4);barrel(1.3,10.45,'green')
     marks.update(spawn=[sp(-25.6,-1.)],yaw=math.pi,pc=[OX(-6.33),.765,-OY(-13.75)],pcr=-math.pi/2,lampAt=[OX(-6.36),.765,-OY(-13.02)],tree=[0,.25,-2],hole=[0,H+.5,-2,4,4.5],mon=[],wreaths=[],stockings=[]);LS=(3072,2048)
 if Z=='den': # what is past the two openings: a small maze of low passages and rooms, with the big tree in the middle. The game hangs it at (0, 3.4, -34)
@@ -539,13 +551,15 @@ for o,size,tag in((arch,LS[0],'a'),(prop,LS[1],'p')):
     for m in M.values():
         nd=m.node_tree.nodes.get('BK') or m.node_tree.nodes.new('ShaderNodeTexImage');nd.name='BK';nd.image=im;m.node_tree.nodes.active=nd
     me.uv_layers['uv1'].active_render=True
-    bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=6,use_clear=True,target='IMAGE_TEXTURES')
-    px=np.array(im.pixels[:],np.float32).reshape(size,size,4)[::-1,:,:3]
-    ok=(px.sum(2)>1e-6).astype(np.float32);from scipy.ndimage import gaussian_filter,median_filter
-    for c in range(3):px[...,c]=np.where(ok>0,median_filter(px[...,c],5),px[...,c])
-    s=1.2;w=gaussian_filter(ok,s)+1e-5;px=np.stack([gaussian_filter(px[...,c]*ok,s)/w for c in range(3)],-1)
-    K=5.;v=np.clip(px/K,0,1);v=np.where(v<.0031308,v*12.92,1.055*np.maximum(v,1e-9)**(1/2.4)-.055)
-    Image.fromarray((v*255+.5).astype(np.uint8)).save(f'{OUT}/{Z}_lm{tag}.webp',quality=93)
+    keep=os.environ.get('ONLY','')not in('',tag)  # ONLY=p: the walls have not changed, keep their light
+    if not keep:bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=6,use_clear=True,target='IMAGE_TEXTURES')
+    if not keep:
+     px=np.array(im.pixels[:],np.float32).reshape(size,size,4)[::-1,:,:3]
+     ok=(px.sum(2)>1e-6).astype(np.float32);from scipy.ndimage import gaussian_filter,median_filter
+     for c in range(3):px[...,c]=np.where(ok>0,median_filter(px[...,c],5),px[...,c])
+     s=1.2;w=gaussian_filter(ok,s)+1e-5;px=np.stack([gaussian_filter(px[...,c]*ok,s)/w for c in range(3)],-1)
+     K=5.;v=np.clip(px/K,0,1);v=np.where(v<.0031308,v*12.92,1.055*np.maximum(v,1e-9)**(1/2.4)-.055)
+     Image.fromarray((v*255+.5).astype(np.uint8)).save(f'{OUT}/{Z}_lm{tag}.webp',quality=93)
     # export
     nt=len(me.polygons);L=np.empty(nt*3,int);me.loops.foreach_get('vertex_index',L);co=np.empty(len(me.vertices)*3);me.vertices.foreach_get('co',co);co=co.reshape(-1,3)
     no=np.empty(nt*9,np.float32);me.corner_normals.foreach_get('vector',no);no=no.reshape(-1,3);u1=np.empty(nt*6,np.float32);me.uv_layers['uv1'].data.foreach_get('uv',u1);u1=u1.reshape(-1,2);mi=np.empty(nt,int);me.polygons.foreach_get('material_index',mi)

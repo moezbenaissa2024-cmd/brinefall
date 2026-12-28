@@ -1,7 +1,7 @@
 // The place past the two openings: the monsters that live there, and whoever is sitting on top of the giant tree.
 // It has its own coordinates. OFF is where it hangs in the lobby.
 import { THREE, V3, snd, cellNear, cellPos, randomSpot } from './engine.js';
-import { Ape, Monster, APE } from './actors.js';
+import { Ape, Monster, APE, SIT } from './actors.js';
 import { present } from './dress.js';
 export const OFF = V3(0, 3.4, -34);
 const LIVE = ['nutcracker', 'stilts'], EDGE = 18.5, r2 = x => Math.round(x * 100) / 100;
@@ -9,7 +9,7 @@ export class Den {
   constructor(z, lobby) {
     this.z = z; this.lobby = lobby; this.mons = LIVE.map((k, i) => { const s = z.marks.mon[i], m = new Monster(z, k, cellPos(z, cellNear(z, s[0], s[2]))); m.root.traverse(o => o.frustumCulled = false); z.group.add(m.root); return m; }); this.prey = new Map(); this.hand = V3(); this.pole = V3(-.5, -.9, -.1); this.up = new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), Math.PI); this.dead = new Map();
     // one ape, up where the star would be, holding a present
-    const T = z.marks.tree, y = T[1] + 5.05 * 1.75, a = this.top = new Ape(z, '', 0xd8141c); a.pos.set(T[0], y, T[2]); a.yaw = 0; a.seat = V3(T[0], y, T[2]); a.root.scale.setScalar(APE * 1.5); z.group.add(a.root); const { g } = present([.3, .25, .27], 0xc4161e, 0xe6b341); a.root.add(g); this.gift = g;
+    const T = z.marks.tree, y = T[1] + 5.05 * 1.75, a = this.top = new Ape(z, '', 0xd8141c); a.pos.set(T[0], y, T[2]); a.yaw = 0; a.seat = V3(T[0], y - SIT * APE, T[2]); a.root.scale.setScalar(2.25); z.group.add(a.root); const { g } = present([.3, .25, .27], 0xc4161e, 0xe6b341); a.root.add(g); this.gift = g;
   }
   inside(p) { return p.z < -34 + EDGE && p.y > 3; }
   // people = everyone standing in the lobby map. Only the room's host moves the monsters; the rest follow the numbers it sends

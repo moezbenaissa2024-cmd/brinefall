@@ -26,7 +26,7 @@ export class Match {
     G.fire({ k: 'start', mode: this.mode, spots, mon: this.monId }); G.sendWho();
     if (this.mode === 'hunt') { const m = z.marks.mon[0]; this.mon = new Monster(z, 'buttons', cellPos(z, cellNear(z, m[0], m[2]))); this.peace = 10; this.say('HIDE. HE WAKES UP IN 10 SECONDS'); }
     if (this.mode === 'fight') { this.peace = 5; this.hp = {}; for (const i of this.ids) this.hp[i] = 100; this.grabs = {}; this.say('FISTS UP IN 5 SECONDS'); }
-    if (this.hunted) { this.peace = 8; this.say(`${this.who(this.monId)?.name} IS THE MONSTER. RUN`); }
+    if (this.hunted) { this.grabs = {}; this.peace = 8; this.say(`${this.who(this.monId)?.name} IS THE MONSTER. RUN`); }
     if (this.mode === 'breaking') for (const id of humans) G.tell(id, { k: 'role', killer: id === this.killer });
     if (table) { this.sub = 'intro'; this.st = 4; this.say({ classic: 'SIX CHAMBERS. ONE BULLET', loaded: 'EVERY CLICK ADDS A BULLET', potato: 'DO NOT BE HOLDING IT', breaking: 'ONE OF YOU IS THE KILLER' }[this.mode]); }
   }
@@ -41,14 +41,15 @@ export class Match {
     for (const b of this.bots) if (b.alive) for (const id of L) { const o = this.who(id); if (o === b) continue; const x = b.pos.x - o.pos.x, z = b.pos.z - o.pos.z, d = Math.hypot(x, z); if (d < .92 && Math.abs(b.pos.y - o.pos.y) < 1.4 && (id !== this.monId)) { const k = (.92 - d) * Math.min(1, dt * 14) / (d || 1), s = V3(b.pos.x + (d ? x : 1) * k, b.pos.y, b.pos.z + z * k); if (gridLos(this.zone, b.pos, s)) b.pos.copy(s); } } // nobody stands inside anybody
     if (this.mode === 'fight') return this.brawl(L, dt);
     if (this.mon) { this.mon.ai(dt, { targets: L.map(i => this.who(i)), peace: this.peace > 0, alert: () => {}, onKill: (m, v) => this.kill(v.id, 'BUTTONS', 'claw') }); }
-    const M = this.mon || this.who(this.monId); for (const b of this.bots) if (b.alive) this.run(b, M, dt);
+    const M = this.mon || this.who(this.monId); for (const at in this.grabs || {}) if (!M?.alive || !this.who(at)?.alive || M.head.distanceTo(this.who(at).head) > 5) this.free(at); for (const b of this.bots) if (b.alive) { if (this.grabs?.[b.id]) this.G.dangle(b, dt); else this.run(b, M, dt); }
     for (const id of prey) { const a = this.who(id), p = a.pos, inV = this.zone.marks.vents.some(([x0, y0, x1, y1]) => p.x > x0 && p.x < x1 && -p.z > y0 && -p.z < y1) && p.y < 1; a.ventT = inV ? (a.ventT || 0) + dt : Math.max(0, (a.ventT || 0) - dt * 2); if (a.ventT > 16 && !a.warned) { a.warned = 1; this.G.tell(id, { k: 'toast', s: 'HE CAN SMELL YOU IN THE VENT. GET OUT' }); } if (a.ventT < 5) a.warned = 0; if (a.ventT > 26 && this.mon) { a.ventT = 0; this.kill(id, 'BUTTONS', 'claw'); } }
     if (!prey.length) return this.finish(this.monId ? `${this.who(this.monId).name} TORE EVERYONE APART` : 'BUTTONS GOT EVERYBODY'); if (this.t <= 0) return this.finish(`${prey.length} MADE IT OUT ALIVE`);
     if (this.mode === 'hunt' && !this.humans().some(i => this.who(i).alive)) { this.doom = (this.doom || 0) + dt; if (this.doom > 6) this.finish(`YOU DIED. ${prey.length} STILL HIDING`); }
   }
   /* ---------- fists ---------- */
   // one ape holds another. Whoever is held gets loose after two seconds, and can still swing
-  grab(id, at) {
+  grab(id, at, h) {
+    if (this.hunted) { const a = this.who(id), b = this.who(at); if (id !== this.monId || at === id || this.phase !== 'run' || this.peace > 0 || !a?.alive || !b?.alive || !this.ids.includes(at) || Object.keys(this.grabs).length || a.head.distanceTo(b.head) > 3.4) return; this.grabs[at] = { by: id, t: 1e9, h: h === 'L' ? 'L' : 'R' }; this.G.fire({ k: 'grab', id: at, by: id, on: 1, h: this.grabs[at].h }); return; }
     const a = this.who(id), b = this.who(at), n = performance.now(); if (this.mode !== 'fight' || this.phase !== 'run' || this.peace > 0 || id === at || !a?.alive || !b?.alive || !(at in this.hp) || !(id in this.hp) || this.grabs[at] || this.grabs[id] || Object.values(this.grabs).some(g => g.by === id || g.by === at) || a.head.distanceTo(b.head) > 2.1 || (this.safe ??= {})[at] > n || this.safe['x' + id] > n) return; this.grabs[at] = { by: id, t: 2 }; this.G.fire({ k: 'grab', id: at, by: id, on: 1 });
   }
   free(at) { const g = this.grabs?.[at]; if (!g) return; delete this.grabs[at]; const n = performance.now(); (this.safe ??= {})[at] = n + 2500; this.safe['x' + g.by] = n + 1500; this.G.fire({ k: 'grab', id: at, by: g.by, on: 0 }); }

@@ -4,7 +4,7 @@ import { THREE, V3, Rig, rand, pick, clamp, damp, snd, los, ray, findPath, gridL
 import { Rip } from './rip.js';
 const UP = V3(0, 1, 0), t1 = V3(), t2 = V3(), t3 = V3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler(), M4 = new THREE.Matrix4();
 const ang = a => Math.atan2(Math.sin(a), Math.cos(a));
-export const COLORS = { PLUM: 0x8428f0, CHERRY: 0xf02030, PINE: 0x18d84c, FROST: 0x8ecbf0, SNOW: 0xf2f2f2, COAL: 0x3c3c44, GOLD: 0xffb820, GINGER: 0xf07020, MINT: 0x7fe0b8, ROSE: 0xff5aa8, NAVY: 0x2450f0, COCOA: 0x8a5030 };
+export const COLORS = { PLUM: 0x9e7694, CHERRY: 0xf01020, PINE: 0x14dc28, FROST: 0x12dcdc, SNOW: 0xf2f2f2, COAL: 0x3c3c44, GOLD: 0xffb820, GINGER: 0xf07020, MINT: 0x7fe0b8, ROSE: 0xff5aa8, NAVY: 0x1010e8, COCOA: 0x8a5030 };
 class Walker { // shared path following
   constructor(z) { this.zone = z; this.pos = V3(); this.vel = V3(); this.yaw = 0; this.path = []; this.rp = rand(.4); this.stuck = 0; }
   goto(p, dt, speed, turn = 7) { if (!p) return;
@@ -18,7 +18,7 @@ class Walker { // shared path following
 }
 
 /* ---------- apes ---------- */
-export const APE = 1.5;
+export const APE = 1.58, SIT = -.03, LOW = .075, TALL = (.626 + LOW) * APE; // SIT = where the seat of the body is, LOW = how far above the floor the arms carry the model's own zero, TALL = eye height then
 export class Ape extends Walker {
   constructor(z, name, color) {
     super(z); this.rig = new Rig('ape', APE); this.root = this.rig.root; this.name = name; this.setColor(color); this.hp = 100; this.alive = true; this.ph = rand(6); this.head = V3(); this.look = 0; this.hL = V3(); this.hR = V3(); this.aim = null; this.punch = 0; this.think = 0; this.goal = null; this.off = rand(60); this.form = 'ape'; this.inn = true; this.rip = new Rip(this);
@@ -29,7 +29,7 @@ export class Ape extends Walker {
   wound(gore, cut) { // dead in the chair with the face still on: a hole through the forehead, or an open throat
     if (this.corpse) return; this.corpse = true; this.slump = .001; this.blood(.72, cut ? [0, .46, .08] : [0, .7, .0]); const L = this.hurtM = [], put = (g, m, x, y, z, sx, sy, sz, rx = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.x = rx; this.rig.b.head.add(o); L.push(o); return o; };
     if (this.rip.o.H) return; const [g, d] = gore.pieces[4], sm = () => { const m = charMat(d); for (const k of ['uPA', 'uPC', 'uPD']) m.userData.u[k] = this.rig.u[k]; return m; };
-    if (cut) put(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshStandardMaterial({ color: 0x3a0205, roughness: .15, emissive: 0x160001 }), 0, .012, .062, .062, .011, .034); else { put(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: 0x180103, roughness: .2 }), .006, .196, .121, .0125, .0135, .008); put(new THREE.TorusGeometry(1, .34, 8, 18), new THREE.MeshStandardMaterial({ color: 0x5a0508, roughness: .25 }), .006, .196, .122, .0135, .0145, .008); put(g, sm(), 0, .15, -.122, 1, .7, 1, -1.75); }
+    if (cut) put(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshStandardMaterial({ color: 0x3a0205, roughness: .15, emissive: 0x160001 }), 0, .012, .062, .062, .011, .034); else { put(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: 0x180103, roughness: .2 }), .006, .196, .1295, .0125, .0135, .008); put(new THREE.TorusGeometry(1, .34, 8, 18), new THREE.MeshStandardMaterial({ color: 0x5a0508, roughness: .25 }), .006, .196, .1305, .0135, .0145, .008); put(g, sm(), 0, .17, -.155, 1, .7, 1, -1.75); }
   }
   regrow() { this.rip.reset(); for (const o of this.hurtM || []) { o.removeFromParent(); o.material.dispose(); } this.hurtM = null; this.corpse = false; this.slump = 0; this.blood(0); }
   // lv = how loud their voice is right now. The mouth follows every syllable; the eyes stay wide until they stop talking.
@@ -41,18 +41,19 @@ export class Ape extends Walker {
     const r = this.rig, b = r.b, sp = Math.hypot(this.vel.x, this.vel.z), run = clamp(sp / 4.5, 0, 1), W = this.pose, sit = this.seat;
     this.speak(dt); if (this.mon) { const m = this.mon; m.say = this.mo; m.zone = this.zone; m.pos.set(this.pos.x, 0, this.pos.z); m.lift = Math.max(0, this.pos.y); m.vel.copy(this.vel); m.yaw = this.yaw; m.tgt = null; m.state = this.speedy ? 'chase' : 'roam'; m.hands = W && !W.free ? W : null; m.t += dt; m.anim(dt); this.root.visible = false; this.head.set(this.pos.x, this.pos.y + 1.95, this.pos.z); return; }
     this.ph += dt * (1.5 + sp * 1.75); const s = Math.sin(this.ph), T = performance.now() / 1000 + this.off, br = Math.sin(T * 1.7);
-    let y = this.pos.y, bob = run * (.05 + .1 * Math.abs(s)); if (W) { y = W.H.y - .626 * APE; bob = 0; } if (sit) { y = sit.y + .02; bob = 0; } else if (W && this.sitAt) y = clamp(y, this.sitAt.y + .02, this.sitAt.y + .14);
+    let y = this.pos.y + LOW * APE, bob = 0; /* the body glides level: only the arms work */ if (W) { y = W.H.y - .626 * APE; bob = 0; } if (sit) { y = sit.y + .02 + SIT * APE; bob = 0; } else if (W && this.sitAt) y = clamp(y, this.sitAt.y + .02 + SIT * APE, this.sitAt.y + .16 + SIT * APE);
     const tuck = W ? clamp((-y - .05) / APE, 0, .12) : 0; /* low to the ground the belly tucks up instead of sinking in */ const fw = sit || this.sitAt ? .045 : 0; this.root.position.set(this.pos.x + Math.sin(this.yaw) * fw, y, this.pos.z + Math.cos(this.yaw) * fw); this.root.rotation.y = this.yaw; b.root.position.y = b.root.userData.r.y + bob + tuck; b.chest.position.y = b.chest.userData.r.y - tuck;
-    const lean = W || sit ? 0 : run * .42, sl = this.slump ? (this.slump = Math.min(1, this.slump + dt * 1.6), this.slump * this.slump) : 0; b.root.rotation.set(lean + s * .07 * run - sl * .14, 0, Math.cos(this.ph) * .08 * run); b.chest.rotation.set(br * .02 * (1 - sl) + lean * .3 - sl * .16, sit && this.lookY && !sl ? this.lookY * .3 : 0, sl * .12);
+    const lean = W || sit ? 0 : run * .42, sl = this.slump ? (this.slump = Math.min(1, this.slump + dt * 1.6), this.slump * this.slump) : 0; b.root.rotation.set(lean - sl * .14, 0, 0); b.chest.rotation.set(lean * .3 - sl * .16, sit && this.lookY && !sl ? this.lookY * .3 : 0, sl * .12);
     let hy = this.lookY || 0, hp = -lean * 1.2 + Math.sin(T * .7) * .05; if (W) { hy = clamp(ang(W.y - this.yaw), -1.3, 1.3); hp = -W.p; } this.hy = damp(this.hy || 0, hy, 12, dt); if (sl) b.head.rotation.set(sl * .02, this.hy * (1 - sl), sl * .5, 'YXZ'); else b.head.rotation.set(hp, this.hy, W ? 0 : Math.sin(T * .5) * .04, 'YXZ'); b.jaw.rotation.x = damp(b.jaw.rotation.x, sl ? .5 : this.yell > 0 ? .55 : .02 * br + this.mo * .22, 26, dt); if (this.yell > 0) this.yell -= dt;
     for (const [S, k] of [['L', 1], ['R', -1]]) {
       const p = this.ph + (k > 0 ? 0 : 1.25), st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * run, h = S === 'L' ? this.hL : this.hR; let hq = null;
-      t1.set(k * (.27 + .05 * run), .035 + lift * .24, .1 + st * .3 * run); let flat = 1; if (sit) { t1.set(k * .2 + Math.sin(T * .6 + k) * .015, .3, .36 + Math.sin(T * .43 + k) * .02); if (this.fear) { t1.set(k * .16, .48 + .01 * Math.sin(T * 23), .28); flat = -.5; } }
+      t1.set(k * (.36 + .04 * run), .035 - LOW + lift * .24, .1 + st * .3 * run); let flat = 1; if (sit) { t1.set(k * .2 + Math.sin(T * .6 + k) * .015, .3, .36 + Math.sin(T * .43 + k) * .02); if (this.fear) { t1.set(k * .16, .48 + .01 * Math.sin(T * 23), .28); flat = -.5; } }
+      if (this.hung) { t1.set(k * (.4 + .06 * Math.sin(T * 9 + k)), .46 + .13 * Math.sin(T * 11 + k * 2), .16 + .1 * Math.sin(T * 13 + k)); flat = -.3; } // held up in the air, thrashing
       if (this.aim && S === 'R' && (!W || W.free)) { t1.copy(this.aim).sub(this.root.position).applyAxisAngle(UP, -this.yaw).divideScalar(APE); t2.set(-.1, .43, .02); t1.sub(t2).normalize(); t3.copy(t1); hq = qb.setFromUnitVectors(t2.set(-1, 0, 0), t3); hq.multiply(qa.setFromAxisAngle(t2.set(1, 0, 0), 1.4)); t1.multiplyScalar(.44).add(t2.set(-.1, .43, .02)); }
       if (this.hugs) t1.set(k * .13, .5 + Math.sin(T * 31 + k) * .008, .46); if (this.punch > 0 && S === 'R') t1.set(-.08, .44, .5 * Math.sin(this.punch / .3 * 3.14) + .1);
       const hold = this.rip.o, mine = o => hold[o] === 1; if ((S === 'R' && (mine('L') || (mine('H') && hold.by === 'R'))) || (S === 'L' && (mine('R') || (mine('H') && hold.by === 'L')))) { if (mine('H')) t1.set(k * .1, .62, .2); else t1.set(k * .17, .43, .33); flat = 1; hq = null; } if (sl) t1.set(k * (.2 + .13 * sl), .3 * (1 - sl) - .03 * sl, .36 * (1 - sl) + .03);
       if (W && !W.free && !sl) { t1.copy(W[S]).sub(this.root.position).applyAxisAngle(UP, -this.yaw).divideScalar(APE); if (W['q' + S]) hq = qb.setFromAxisAngle(UP, -this.yaw).multiply(W['q' + S]).multiply(qa.setFromAxisAngle(UP, k * -1.5708)); }
-      h.lerp(t1, 1 - Math.exp(-(W && !W.free ? 40 : 22) * dt)); const q = r.ik('uarm' + S, 'larm' + S, 'hand' + S, h, this.sitAt && !sl ? t3.set(k * .3, -.8, -.35) : t3.set(k * .8, .15 - 1.1 * clamp((h.y - .12) / .3, 0, 1), -.7)); /* at the table elbows hang down, out of the neighbours */
+      h.lerp(t1, 1 - Math.exp(-(W && !W.free ? 40 : 22) * dt)); const q = r.ik('uarm' + S, 'larm' + S, 'hand' + S, h, this.sitAt && !sl ? t3.set(k * .3, -.8, -.35) : t3.set(k * (.8 - .5 * clamp((h.y - .12) / .3, 0, 1)), .15 - 1.3 * clamp((h.y - .12) / .3, 0, 1), -.7 + .45 * clamp((h.y - .12) / .3, 0, 1))); /* at the table elbows hang down, out of the neighbours */
       hq ??= qb.setFromEuler(eu.set((flat < 0 ? -1.1 : lift * .7) * 1, k * -1.35, 0, 'YXZ')); b['hand' + S].quaternion.copy(q).invert().multiply(hq); r.untwist(S, 'x');
       if (S === 'R') { this.gk = damp(this.gk || 0, this.armed ? 1 : 0, 14, dt); if (this.gk > .004) close(b, 0, true, this.gk); else if (this.gk0) open(b); this.gk0 = this.gk > .004; }
     }
