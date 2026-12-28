@@ -72,7 +72,7 @@ def blob(c,r,mat,sq=(1,1,1),nz=.25,sub=2):
     bm.verts.index_update();add(V,[tuple(v.index for v in f.verts) for f in bm.faces],mat);bm.free()
 Tr=lambda x,y,z,a=0:Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(a),4,'Z')
 Rx=lambda a:Matrix.Rotation(math.radians(a),4,'X');Ry=lambda a:Matrix.Rotation(math.radians(a),4,'Y')
-GAIN={'lobby':1.9,'den':1.7,'mill':1.6,'table':1.3,'forest':1.}[Z]
+GAIN={'lobby':3.1,'den':1.7,'mill':1.6,'table':1.3,'forest':1.}[Z]
 COOL=(.84,.93,1.);WARM=(1.,.7,.38);RED=(1.,.1,.05);GREEN=(.25,1.,.5);MOON=(.42,.6,1.)
 def lamp(p,c,e,r=.2):
     e*=GAIN;l=bpy.data.lights.new('l','POINT');l.color=c;l.energy=e;l.shadow_soft_size=r;o=bpy.data.objects.new('l',l);o.location=p;S.collection.objects.link(o)
@@ -197,57 +197,85 @@ def lift(x,y,name):
     marks.setdefault('gates',[]).append([round(x,3),round(-(y+.35),3),name])
 sp=lambda x,y,z=.2:[x,z,-y]
 if Z=='lobby':
-    rm(-12,-9,12,11,7,'conc','wains','ceil');[rm(x-1.5,10.9,x+1.5,12.6,2.6,'conc',None,'conc','conc',z0=3.4) for x in(-4.6,4.6)];rm(-4,-2.5,4,6.5,3,'conc',None,'dark','conc',z0=6.8);rm(-8.5,-20,8.5,-9.4,3.5,'wall',None)
-    door(0,-9.6,0,-8.8,'y',3.,2.7)
+    # the great hall, its side hall, the computer room round the corner, and rooms with nothing in them
+    H=9.;rm(-18,-26,18,11,H,'conc','wains','dark');[rm(x-1.5,10.9,x+1.5,12.6,2.6,'conc',None,'conc','conc',z0=3.4) for x in(-4.6,4.6)];rm(-4,-2.5,4,6.5,3,'conc',None,'dark','conc',z0=H-.2)
+    rm(-40,-24,-18.7,-8.6,6.8,'conc','wains','dark');rm(-18.9,-19.4,-17.9,-9.6,3.02,'conc',None);rm(-18.9,-23.8,-17.9,-20.1,2.7,'conc',None,'conc','conc',z0=3.4)
+    def way(x,y,ax,z=0.,w=2.4,h=2.6,L=1.):
+        """a doorway with its steel frame, on either floor"""
+        (rm(x-L/2,y-w/2,x+L/2,y+w/2,h,'conc',None,'conc','floor',z0=z) if ax=='x' else rm(x-w/2,y-L/2,x+w/2,y+L/2,h,'conc',None,'conc','floor',z0=z));T=Tr(x,y,z,90 if ax=='x' else 0)
+        for s in(-1,1):rbox((.14,L-.1,h),'dark',T@Matrix.Translation((s*w/2,0,h/2)),.02,1)
+        rbox((w+.28,L-.1,.16),'dark',T@Matrix.Translation((0,0,h)),.02,1)
+    def empty(x0,y0,x1,y1,h=3.5,z=0.,c=COOL):
+        rm(x0,y0,x1,y1,h,'wall','wains','ceil',z0=z);tl((x0+x1)/2-1.6,(y0+y1)/2,z+h-.04,c,80);tl((x0+x1)/2+1.8,(y0+y1)/2,z+h-.04,c,80)
+    # empty rooms: three to the right, three behind, one at the end of the side hall, and four upstairs
+    for y,c in((-20,COOL),(-9.5,GREEN),(1.5,COOL)):way(18.4,y,'x');empty(18.7,y-4.4,29,y+4.4,3.1,c=c)
+    for x,c in((-11.5,COOL),(0,RED),(11.5,COOL)):way(x,-26.4,'y');empty(x-5,-36,x+5,-26.7,3.1,c=c)
+    way(-40.4,-16,'x');empty(-50,-21,-40.7,-11)
+    for y,c in((-15,COOL),(-2,WARM)):way(18.4,y,'x',3.4);empty(18.7,y-4.6,28,y+4.6,3.,3.4,c)
+    for x,c in((-8,GREEN),(8,COOL)):way(x,-26.4,'y',3.4);empty(x-6,-34,x+6,-26.7,3.,3.4,c)
+    # the computer room. OX,OY turn its plan round, so its front wall looks away from the tree
+    OX=lambda x:-28-x
+    OY=lambda y:-17.4-y
+    TO=lambda x,y,z,a=0:Tr(OX(x),OY(y),z,a+180)
+    def ro(x0,y0,x1,y1,*a,**k):rm(OX(x1),OY(y1),OX(x0),OY(y0),*a,**k)
+    ro(-8.5,-20,8.5,-9.4,3.5,'wall',None);ro(-1.5,-9.6,1.5,-8.7,2.7,'conc',None)
+    for q in(-1,1):rbox((.12,.7,2.7),'dark',TO(q*1.5,-9.1,1.35),.02,1)
+    rbox((3.24,.7,.14),'dark',TO(0,-9.1,2.7),.02,1)
     for x in(-4.95,4.95): # two open windows, no glass: climb straight through
-        rm(x-2.5,-9.6,x+2.5,-8.8,2.35,'wall',None,'wall','wall',z0=.7)
-        for y in(-9.42,-8.98):
-            for q in(-1,1):rbox((.12,.09,2.59),'metal',Tr(x+q*2.55,y,1.875),.012,1)
-            for z in(.645,3.105):rbox((5.22,.09,.12),'metal',Tr(x,y,z),.012,1)
-    for x0,x1,y in((-8.5,-1.62,-9.42),(1.62,8.5,-9.42),(-8.5,8.5,-19.98)):rbox((x1-x0,.05,.13),'dark',Tr((x0+x1)/2,y,.065),.008,1);rbox((x1-x0,.05,.07),'metal',Tr((x0+x1)/2,y,3.46),.008,1)
-    for x in(-8.48,8.48):rbox((.05,10.6,.13),'dark',Tr(x,-14.7,.065),.008,1);rbox((.05,10.6,.07),'metal',Tr(x,-14.7,3.46),.008,1)
-    rack(-8.6,10.45,0);rack(8.6,10.45,0);locker(-3.6,10.6,0,5);crate(4.2,10.1,0,1.,6);crate(4.4,10.2,1.,.75,-14);crate(5.4,10.2,0,.8,12);barrel(2.9,10.3);barrel(2.2,10.4,'green');pipe([(-11.8,10.8,6.75),(11.8,10.8,6.75)],.07,'red')
-    for x in(-7.4,7.4):
-        for y in(-5,1,7):pillar(x,y,7)
-    # balconies down both sides, one stair up to each
-    for s in(-1,1):deck(min(s*9.2,s*12),-6.2 if s<0 else -4,max(s*9.2,s*12),9.2,3.4);rail((s*9.2,-6.2 if s<0 else -4),(s*9.2,9.2),3.4)
-    # behind the tree: a landing joins the balconies, with a stair up at the left and at the right, and two openings into the big room
-    deck(-12,8.8,12,11,3.4);rail((-9.2,8.8),(-5.65,8.8),3.4);rail((-3.55,8.8),(3.55,8.8),3.4);rail((5.65,8.8),(9.2,8.8),3.4)
-    for x in(-4.6,4.6):
-        stairs(x,4.9,0,13,2.1,3.4,.3);T=Tr(x,11.,3.4)
-        for q in(-1,1):rbox((.14,.4,2.6),'dark',T@Matrix.Translation((q*1.5,0,1.3)),.02,1)
-        rbox((3.28,.4,.16),'dark',T@Matrix.Translation((0,0,2.6)),.02,1);tl(x,12.,5.96,RED if x>0 else GREEN,26)
-    for x,c in((-7.,COOL),(0,COOL),(7.,COOL)):tl(x,9.9,3.17,c,30)
-    stairs(11.1,-7.9,0,13,1.6,3.4,.3);rail((9.2,-4),(10.25,-4),3.4);rail((-12,-6.2),(-9.2,-6.2),3.4)
-    box(-10.4,-4.4,0,(1.4,1.2,.9),6);box(-10.5,-5.6,0,(1.,.9,.6),-8);box(-10.3,-4.2,.9,(1.,.9,.8),15);box(-10.7,-4.4,1.7,(.8,.8,.7),-9)
-    # deck between the balconies' far ends
-    duct([(-8.3,10,6.65),(8.3,10,6.65)],.6);duct([(8.3,10,6.65),(8.3,-8.4,6.65)],.6);duct([(-8.3,-8.4,6.65),(-8.3,10,6.65)],.6);pipe([(-11.8,-8.7,.0),(-11.8,-8.7,6.5),(11.8,-8.7,6.5)],.08);pipe([(-11.7,-8.4,.0),(-11.7,-8.4,6.2),(5,-8.4,6.2),(5,-8.4,7)],.05,'red')
-    for x,y,c,e in((-6.15,8.6,COOL,85),(-2.05,8.6,RED,75),(2.05,8.6,COOL,75),(6.15,8.6,COOL,85),(-3.4,-6.4,RED,100),(3.4,-6.4,GREEN,100)):tl(x,y,6.96,c,e*1.5)
-    for x,y,c,on in((-10.6,-3,GREEN,1),(-10.6,3,COOL,1),(10.6,-1,RED,1),(10.6,5,COOL,1)):tl(x,y,3.17,c,34,90);tl(x,y,6.96,c,42,90)
-    tl(-10.6,7.6,3.17,GREEN,34,90);tl(10.6,7.8,3.17,RED,34,90)
-    lamp((0,2,9.4),MOON,520,1.6);lamp((9.6,-6.2,3.),WARM,44)
-    for i in range(24):a=rnd.random()*6.28;d=rnd.uniform(0,1)**.5*5.4;drift(d*math.cos(a),2+d*math.sin(a),rnd.uniform(.6,1.7),rnd.uniform(.05,.2))
-    drift(0,2,3.1,.34);[drift(rnd.uniform(-10,10),rnd.choice([-8.4,10.4]),rnd.uniform(.4,1.),.16) for _ in range(9)]
-    barrel(-9,-8.2);barrel(-8.3,-8.4,'green');spool(-10.9,-8.1,0,.42,.8);spool(-10.,-8.35,0,.3,.6)
-    # the office you wake up in
-    T=Tr(-8.02,-13.2,0,90);rbox((2.3,.82,.05),'wall',T@Matrix.Translation((0,0,.74)),.012,2);rbox((2.24,.76,.05),'metal',T@Matrix.Translation((0,0,.695)),.008,1)
+        ro(x-2.5,-9.6,x+2.5,-8.7,2.35,'wall',None,'wall','wall',z0=.7)
+        for y in(-9.42,-8.82):
+            for q in(-1,1):rbox((.12,.09,2.59),'metal',TO(x+q*2.55,y,1.875),.012,1)
+            for z in(.645,3.105):rbox((5.22,.09,.12),'metal',TO(x,y,z),.012,1)
+    for x0,x1,y in((-8.5,-1.62,-9.42),(1.62,8.5,-9.42),(-8.5,8.5,-19.98)):rbox((x1-x0,.05,.13),'dark',TO((x0+x1)/2,y,.065),.008,1);rbox((x1-x0,.05,.07),'metal',TO((x0+x1)/2,y,3.46),.008,1)
+    for x in(-8.48,8.48):rbox((.05,10.6,.13),'dark',TO(x,-14.7,.065),.008,1);rbox((.05,10.6,.07),'metal',TO(x,-14.7,3.46),.008,1)
+    T=TO(-8.02,-13.2,0,90);rbox((2.3,.82,.05),'wall',T@Matrix.Translation((0,0,.74)),.012,2);rbox((2.24,.76,.05),'metal',T@Matrix.Translation((0,0,.695)),.008,1)
     rbox((.5,.74,.67),'metal',T@Matrix.Translation((-.87,0,.335)),.012,1);rbox((.05,.74,.67),'metal',T@Matrix.Translation((1.09,0,.335)),.01,1);rbox((1.7,.03,.4),'metal',T@Matrix.Translation((.23,.34,.47)),.006,1)
     for k in range(3):rbox((.45,.02,.195),'metal',T@Matrix.Translation((-.87,-.375,.12+k*.215)),.01,1);rbox((.16,.022,.02),'dark',T@Matrix.Translation((-.87,-.392,.17+k*.215)),.004,1)
     # the black office chair, turned away from the desk
-    T=Tr(-6.75,-12.75,0,-118);rbox((.52,.5,.09),'dark',T@Matrix.Translation((0,0,.5)),.04,3);rbox((.46,.07,.62),'dark',T@Matrix.Translation((0,.29,.98))@Rx(-7),.03,3);rbox((.09,.03,.42),'dark',T@Matrix.Translation((0,.29,.66)),.01,1);rbox((.09,.2,.03),'dark',T@Matrix.Translation((0,.2,.45)),.01,1);lathe([(.034,.12),(.034,.3),(.022,.3),(.022,.46)],'dark',T,12)
+    T=TO(-6.75,-12.75,0,-118);rbox((.52,.5,.09),'dark',T@Matrix.Translation((0,0,.5)),.04,3);rbox((.46,.07,.62),'dark',T@Matrix.Translation((0,.29,.98))@Rx(-7),.03,3);rbox((.09,.03,.42),'dark',T@Matrix.Translation((0,.29,.66)),.01,1);rbox((.09,.2,.03),'dark',T@Matrix.Translation((0,.2,.45)),.01,1);lathe([(.034,.12),(.034,.3),(.022,.3),(.022,.46)],'dark',T,12)
     for q in(-1,1):rbox((.05,.27,.035),'dark',T@Matrix.Translation((q*.3,.02,.72)),.014,2);rbox((.03,.05,.24),'dark',T@Matrix.Translation((q*.3,.1,.6)),.008,1);rbox((.08,.05,.03),'dark',T@Matrix.Translation((q*.27,.1,.49)),.008,1)
     for k in range(5):t=k*1.2566+.3;c,s_=math.cos(t),math.sin(t);tube([(T@Vector((0,0,.14)))[:],(T@Vector((.32*c,.32*s_,.085)))[:]],[.034,.022],'dark',7);tube([(T@Vector((.32*c-.022*s_,.32*s_+.022*c,.034)))[:],(T@Vector((.32*c+.022*s_,.32*s_-.022*c,.034)))[:]],.034,'dark',10)
-    lamp((-7.87,-12.05,1.3),WARM,9,.06)
+    lamp((OX(-7.87),OY(-12.05),1.3),WARM,9,.06)
     for x in(-5,0,5):
-        for y in(-12.4,-17.):tl(x,y,3.46,COOL,64,90)
-    # big pipes and ribbed ducts: under the balconies, along the ceiling, and over the way in
+        for y in(-12.4,-17.):tl(OX(x),OY(y),3.46,COOL,64,90)
+    # wide balconies all the way round, tiled underneath
+    def gallery(x0,y0,x1,y1):deck(x0,y0,x1,y1,3.4,.2);rbox((x1-x0-.1,y1-y0-.1,.05),'ceil',Tr((x0+x1)/2,(y0+y1)/2,3.17),.005,1)
+    gallery(-18,-26,-13,11);gallery(13,-26,18,11);gallery(-13,-26,13,-21.5);gallery(-13,8.8,13,11);gallery(-40,-24,-18.4,-19.6)
     for s in(-1,1):
-        y0=-6 if s<0 else -3.8;ribbed((s*9.42,y0,2.86),(s*9.42,8.6,2.86),.5,.3);bundle((s*8.72,-8.6,6.2),(s*8.72,8.5,6.2),(.17,.11,.11),((0,0,'metal'),(.34,.05,'dark'),(-.33,.05,'metal')),.8)
-        bundle((s*10.02,y0,3.),(s*10.02,8.6,3.),(.1,.07),((-.12,0,'metal'),(.12,.02,'dark')),.18)
-        ribbed((s*5.2,-6.9,6.6),(s*5.2,8.4,6.6),.5,.4)
-    ribbed((-8.2,-8.1,6.3),(8.2,-8.1,6.3),.55,.4);bundle((-8.3,-7.35,6.4),(8.3,-7.35,6.4),(.15,.1),((0,0,'metal'),(.32,.03,'red')),.6)
-    ribbed((-9.,8.62,2.9),(-5.8,8.62,2.9),.42,.26);ribbed((-3.4,8.62,2.9),(3.4,8.62,2.9),.42,.26);ribbed((5.8,8.62,2.9),(9.,8.62,2.9),.42,.26)
-    marks.update(spawn=[sp(0,-16.4)],pc=[-7.93,.765,13.2],lampAt=[-8.02,.765,12.35],tree=[0,.25,-2],mirror=[8.6,1.45,8.93],gift=[5.9,0,3.9],hole=[0,7.5,-2,4,4.5],mon=[],wreaths=[],stockings=[]);LS=(2048,2048)
+        rail((s*13,-21.5),(s*13,-7.2),3.4);rail((s*13,-4.6),(s*13,8.8),3.4);rail((s*13,8.8),(s*6.35,8.8),3.4)
+        # the big side stairs, with a landing that joins the balcony
+        stairs(s*11.2,-12.6,0,15,3.4,3.4,.36);deck(min(s*9.5,s*13),-7.22,max(s*9.5,s*13),-4.6,3.4,.24);rail((s*9.5,-7.2),(s*9.5,-4.6),3.4);rail((s*9.5,-4.6),(s*13,-4.6),3.4)
+        for x,y in((9.8,-4.9),(12.7,-4.9)):pillar(s*x,y,3.3,.34)
+    rail((-13,-21.5),(13,-21.5),3.4);rail((-2.85,8.8),(2.85,8.8),3.4);rail((-40,-19.6),(-18.8,-19.6),3.4)
+    for x in(-4.6,4.6): # the way up to the monsters: one broad stair for each opening
+        stairs(x,4.12,0,13,3.5,3.4,.36);T=Tr(x,11.,3.4)
+        for q in(-1,1):rbox((.14,.4,2.6),'dark',T@Matrix.Translation((q*1.5,0,1.3)),.02,1)
+        rbox((3.28,.4,.16),'dark',T@Matrix.Translation((0,0,2.6)),.02,1);tl(x,12.,5.96,RED if x>0 else GREEN,26)
+    for s in(-1,1):
+        for y in(-20.9,-15.4,-1.6,4.2):pillar(s*12.45,y,H,.95)
+    for x in(-6,6):pillar(x,-20.95,H,.95)
+    for x in(-34.5,-28,-21.5):pillar(x,-19.05,6.8,.8)
+    # dark roof: deep girders both ways, with ducts and pipes slung under them
+    for y in(-22,-16.5,-11,-5.5,8.8):rbox((36,.34,.62),'dark',Tr(0,y,H-.31),.02,1);rbox((36,.62,.07),'dark',Tr(0,y,H-.64),.01,1)
+    for x in(-9,9):rbox((.3,37,.5),'dark',Tr(x,-7.5,H-.25),.02,1)
+    for y in(-22,-15.5,-10.4):rbox((21.2,.3,.5),'dark',Tr(-29.4,y,6.55),.02,1)
+    for s in(-1,1):
+        ribbed((s*12.75,-25.8,2.82),(s*12.75,10.8,2.82),.5,.34);bundle((s*14.3,-25.8,2.98),(s*14.3,10.8,2.98),(.1,.07),((-.12,0,'metal'),(.12,.02,'dark')),.14)
+        ribbed((s*6.6,-25.8,8.0),(s*6.6,10.8,8.0),.6,.5);bundle((s*10.6,-25.8,7.7),(s*10.6,10.8,7.7),(.19,.12,.12),((0,0,'metal'),(.38,.05,'dark'),(-.36,.05,'metal')),.9)
+    ribbed((-12.4,-21.3,2.82),(12.4,-21.3,2.82),.5,.34);ribbed((-39.8,-19.4,2.82),(-19,-19.4,2.82),.5,.34);ribbed((-39.8,-13.2,5.95),(-19,-13.2,5.95),.6,.5);bundle((-39.8,-11.2,6.),(-19,-11.2,6.),(.17,.11),((0,0,'metal'),(.34,.04,'red')),.5)
+    ribbed((-2.8,8.62,2.86),(2.8,8.62,2.86),.42,.26)
+    # lights: cold strips high up, red and green under the balconies
+    for x,y,c in((-6,-19,COOL),(6,-19,COOL),(0,-13.7,COOL),(-9.6,-8.2,COOL),(9.6,-8.2,COOL),(-9,2,COOL),(9,2,COOL),(-6,9.8,RED),(6,9.8,GREEN),(0,-7,COOL)):tl(x,y,H-.72,c,300 if c==COOL else 260,L=2.2)
+    for s,cs in((-1,(GREEN,COOL,RED,COOL,GREEN)),(1,(RED,COOL,GREEN,COOL,RED))):
+        for y,c in zip((-23.,-16,-9,-2,6),cs):tl(s*16.2,y,3.13,c,52 if c==COOL else 95,90)
+        for y,c in((-19,COOL),(-6,GREEN if s>0 else RED),(6,COOL)):tl(s*15.6,y,H-.04,c,120,90)
+    for x,c in((-8,COOL),(0,RED),(8,GREEN)):tl(x,-24,3.13,c,46);tl(x,9.9,3.13,COOL,34)
+    for x,c in((-37,GREEN),(-31.2,RED),(-25,GREEN),(-20.6,RED)):tl(x,-21.8,3.13,c,54)
+    for x in(-36,-29,-22):tl(x,-14.6,6.76,COOL,130)
+    for x in(-34,-24):tl(x,-22,6.76,RED if x<-30 else GREEN,70)
+    lamp((0,2,H+2.4),MOON,620,1.6)
+    rack(-9.6,10.45,0);rack(9.6,10.45,0);barrel(2.0,10.4);barrel(1.3,10.45,'green')
+    marks.update(spawn=[sp(-28,-1.)],yaw=math.pi,pc=[OX(-7.93),.765,-OY(-13.2)],pcr=-math.pi/2,lampAt=[OX(-8.02),.765,-OY(-12.35)],tree=[0,.25,-2],hole=[0,H+.5,-2,4,4.5],mon=[],wreaths=[],stockings=[]);LS=(3072,2048)
 if Z=='den': # what is past the two openings: halls and rooms that go on and on, with the big tree somewhere in the middle. The game hangs it at (0, 3.4, -34)
     C=8.;gx=lambda i:i*C;gy=lambda j:-15+C*j;TR=(-19.,-2.2,19.,28.2);plan=[]   # plan = (x0,y0,x1,y1,h,wall,wains,ceil,floor,wh), later ones win the colours
     cell=lambda i,j:abs(i)<=5 and 0<=j<=8 and not(abs(i)<=2 and 2<=j<=5) and (i,j)!=(0,0)

@@ -276,7 +276,7 @@ const _sw = V3();
 /* ---------- navigation ---------- */
 const CS = .5;
 function buildNav(z) {
-  const R = { mill: 32, lobby: 21, table: 8, den: 52, forest: 34 }[z.name], W = Math.round(R * 2 / CS), G = new Uint8Array(W * W), p = V3(), dn = V3(0, -1, 0);
+  const R = { mill: 32, lobby: 8, table: 8, den: 52, forest: 34 }[z.name], W = Math.round(R * 2 / CS), G = new Uint8Array(W * W), p = V3(), dn = V3(0, -1, 0);
   const free = (x, y, zz, r) => { let f = true; p.set(x, y, zz); z.bvh.shapecast({ intersectsBounds: b => f && b.distanceToPoint(p) < r, intersectsTriangle: t => { t.closestPointToPoint(p, _cp); if (_cp.distanceToSquared(p) < r * r) { f = false; return true; } } }); return f; };
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = -R + (i + .5) * CS, y = -R + (j + .5) * CS; const h = ray(z, p.set(x, .9, y), dn, 1.2); const big = z.name === 'den'; if (h && h.point.y < .3 && free(x, .75, y, big ? .58 : .42) && free(x, 1.55, y, big ? .58 : .36) && (!big || free(x, 2.2, y, .38))) G[j * W + i] = 1; }
   // keep only the area reachable from the spawn
