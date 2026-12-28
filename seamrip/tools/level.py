@@ -8,7 +8,7 @@ Z=sys.argv[1];SPP=int(os.environ.get('SPP','64'));rnd=random.Random(3)
 bpy.ops.wm.read_factory_settings(use_empty=True);S=bpy.context.scene
 MATS={'floor':(.33,.34,.33),'conc':(.27,.27,.26),'wall':(.55,.52,.45),'wains':(.09,.12,.16),'ceil':(.5,.5,.47),'brick':(.5,.52,.5),'metal':(.3,.31,.32),'dark':(.035,.035,.04),'wood':(.25,.13,.06),'felt':(.02,.14,.05),'snow':(.8,.86,.9),'beige':(.5,.46,.37),'red':(.35,.04,.04),'green':(.05,.2,.1),'card':(.33,.21,.11),'cloth':(.2,.18,.22),'yarn':(.4,.03,.04),'eWhite':(.85,.94,1),'eWarm':(1,.72,.4),'eRed':(1,.1,.05),'eGreen':(.2,1,.45),'eBlue':(.3,.55,1),'dirt':(.16,.12,.1),'bark':(.17,.14,.13)}
 MN=list(MATS)
-if Z=='lobby':MATS.update(wall=(.36,.36,.35),ceil=(.32,.32,.32))
+if Z=='lobby':MATS.update(wall=(.36,.36,.35),ceil=(.32,.32,.32),cloth=(.2,.21,.22),yarn=(.5,.45,.36)) # here cloth is the grey steel of the desk and the machine, yarn is marble
 M={}
 for n,c in MATS.items():
     m=bpy.data.materials.new(n);m.use_nodes=True;b=m.node_tree.nodes['Principled BSDF'];b.inputs['Base Color'].default_value=(*c,1);b.inputs['Roughness'].default_value=.8
@@ -219,9 +219,11 @@ if Z=='lobby':
     TO=lambda x,y,z,a=0:Tr(*PO(x,y),z,a-90)
     def ro(x0,y0,x1,y1,*a,**k):rm(y0-2.3,TY-x1,y1-2.3,TY-x0,*a,**k)
     ro(-6.8,-20,6.8,-9.4,3.5,'wall',None);ro(-1.5,-9.6,1.5,-8.5,2.7,'conc',None)
-    for q in(-1,1):rbox((.14,.76,2.7),'metal',TO(q*1.5,-9.05,1.35),.02,1)
-    rbox((3.26,.76,.15),'metal',TO(0,-9.05,2.7),.02,1)
-    for x in(-4.3,4.3): # two open windows, no glass: climb straight through
+    ro(-15.,-17.4,-7.2,-9.4,3.5,'wall',None);ro(-9.6,-9.6,-7.8,-8.5,2.7,'conc',None) # the shop next door, with the skeletons
+    for c_,w_ in((0,3.),(-8.7,1.8)):
+        for q in(-1,1):rbox((.14,.76,2.7),'metal',TO(c_+q*w_/2,-9.05,1.35),.02,1)
+        rbox((w_+.26,.76,.15),'metal',TO(c_,-9.05,2.7),.02,1)
+    for x in(-4.3,4.3,-12.4): # two open windows, no glass: climb straight through
         ro(x-1.85,-9.6,x+1.85,-8.5,2.0,'wall',None,'wall','wall',z0=.9)
         for y in(-9.42,-8.68):
             for q in(-1,1):rbox((.17,.09,2.28),'metal',TO(x+q*1.92,y,1.9),.012,1)
@@ -230,37 +232,43 @@ if Z=='lobby':
         # outside, under each window: a worn olive plinth that leans out at the foot, with a pale cap
         A=[(-8.71,0),(-8.28,0),(-8.4,.8),(-8.71,.8)];W=[TO(x+q*2.12,y,z).translation[:] for q in(-1,1) for y,z in A];add(W,[(0,1,2,3),(7,6,5,4)]+[(i+4,(i+1)%4+4,(i+1)%4,i) for i in range(4)],'conc',Matrix.Identity(4));rbox((4.3,.42,.07),'conc',TO(x,-8.53,.83),.012,1)
     for x0,x1,y in((-6.8,-1.62,-9.42),(1.62,6.8,-9.42),(-6.8,6.8,-19.98)):rbox((x1-x0,.05,.13),'dark',TO((x0+x1)/2,y,.065),.008,1);rbox((x1-x0,.05,.07),'metal',TO((x0+x1)/2,y,3.46),.008,1)
+    for x0,x1,y in((-15.,-14.3,-9.42),(-14.3,-9.7,-9.42),(-7.7,-7.2,-9.42),(-15.,-7.2,-17.38)):rbox((x1-x0,.05,.13),'dark',TO((x0+x1)/2,y,.065),.008,1);rbox((x1-x0,.05,.07),'metal',TO((x0+x1)/2,y,3.46),.008,1)
+    for x in(-14.98,-7.22):rbox((.05,8.,.13),'dark',TO(x,-13.4,.065),.008,1);rbox((.05,8.,.07),'metal',TO(x,-13.4,3.46),.008,1)
+    for x in(-13.,-9.2):
+        for y in(-11.6,-15.2):panelight(*PO(x,y),3.49,NEU,46,0)
+    rack(*PO(-8.7,-16.95),90,2.46,3.2,.42,('card',),'dark',5)
     for x in(-6.78,6.78):rbox((.05,10.6,.13),'dark',TO(x,-14.7,.065),.008,1);rbox((.05,10.6,.07),'metal',TO(x,-14.7,3.46),.008,1)
-    T=TO(-4.9,-19.38,0,180);rbox((3.2,1.16,.05),'wall',T@Matrix.Translation((0,0,.74)),.012,2);rbox((3.14,1.1,.05),'metal',T@Matrix.Translation((0,0,.695)),.008,1)
-    rbox((.62,1.06,.67),'metal',T@Matrix.Translation((-1.24,0,.335)),.012,1);rbox((.05,1.06,.67),'metal',T@Matrix.Translation((1.53,0,.335)),.01,1);rbox((2.5,.03,.4),'metal',T@Matrix.Translation((.3,.5,.47)),.006,1)
-    for k in range(3):rbox((.57,.02,.195),'metal',T@Matrix.Translation((-1.24,-.535,.12+k*.215)),.01,1);rbox((.18,.022,.02),'dark',T@Matrix.Translation((-1.24,-.552,.17+k*.215)),.004,1)
+    T=TO(-6.18,-17.35,0,90);rbox((3.2,1.16,.05),'snow',T@Matrix.Translation((0,0,.74)),.012,2);rbox((3.14,1.1,.05),'metal',T@Matrix.Translation((0,0,.695)),.008,1)
+    rbox((.66,1.06,.67),'cloth',T@Matrix.Translation((-1.22,0,.335)),.012,1);rbox((2.5,.03,.3),'metal',T@Matrix.Translation((.3,.5,.52)),.006,1)
+    for q in(-.48,.48):rbox((.055,.055,.68),'metal',T@Matrix.Translation((1.5,q,.34)),.008,1)
+    for k in range(3):rbox((.61,.02,.195),'cloth',T@Matrix.Translation((-1.22,-.535,.12+k*.215)),.01,1);rbox((.1,.03,.024),'metal',T@Matrix.Translation((-1.22,-.555,.16+k*.215)),.006,1)
     # the black office chair, in front of the desk and facing it
-    T=TO(-5.3,-18.1,0,12);rbox((.52,.5,.09),'dark',T@Matrix.Translation((0,0,.5)),.04,3);rbox((.46,.07,.62),'dark',T@Matrix.Translation((0,.29,.98))@Rx(-7),.03,3);rbox((.09,.03,.42),'dark',T@Matrix.Translation((0,.29,.66)),.01,1);rbox((.09,.2,.03),'dark',T@Matrix.Translation((0,.2,.45)),.01,1);lathe([(.034,.12),(.034,.3),(.022,.3),(.022,.46)],'dark',T,12)
+    T=TO(-5.05,-17.2,0,-74);rbox((.52,.5,.09),'dark',T@Matrix.Translation((0,0,.5)),.04,3);rbox((.46,.07,.62),'dark',T@Matrix.Translation((0,.29,.98))@Rx(-7),.03,3);rbox((.09,.03,.42),'dark',T@Matrix.Translation((0,.29,.66)),.01,1);rbox((.09,.2,.03),'dark',T@Matrix.Translation((0,.2,.45)),.01,1);lathe([(.034,.12),(.034,.3),(.022,.3),(.022,.46)],'dark',T,12)
     for q in(-1,1):rbox((.05,.27,.035),'dark',T@Matrix.Translation((q*.3,.02,.72)),.014,2);rbox((.03,.05,.24),'dark',T@Matrix.Translation((q*.3,.1,.6)),.008,1);rbox((.08,.05,.03),'dark',T@Matrix.Translation((q*.27,.1,.49)),.008,1)
     for k in range(5):t=k*1.2566+.3;c,s_=math.cos(t),math.sin(t);tube([(T@Vector((0,0,.14)))[:],(T@Vector((.32*c,.32*s_,.085)))[:]],[.034,.022],'dark',7);tube([(T@Vector((.32*c-.022*s_,.32*s_+.022*c,.034)))[:],(T@Vector((.32*c+.022*s_,.32*s_-.022*c,.034)))[:]],.034,'dark',10)
-    lamp((*PO(-4.35,-19.75),1.5),WARM,7,.07)
+    lamp((*PO(-6.45,-17.6),1.5),WARM,7,.07)
     for x in(-4,0,4):
         for y in(-12.4,-17.):panelight(*PO(x,y),3.49,NEU,52,0)
-    for x in(4.95,2.43,-.09):rack(*PO(x,-19.52),90,2.46,3.2,.42,('card',),'dark',5) # tall steel shelves with cardboard boxes along the back
-    for x in(-2.86,-2.24): # two steel filing cabinets beside the desk
+    for x in(2.75,.23,-2.29):rack(*PO(x,-19.52),90,2.46,3.2,.42,('card',),'dark',5) # tall steel shelves with cardboard boxes along the back
+    for x in(-3.92,-4.54): # two steel filing cabinets beside the desk
         T=TO(x,-19.6,0,180);rbox((.58,.66,1.36),'dark',T@Matrix.Translation((0,0,.68)),.012,2)
         for k in range(4):rbox((.52,.02,.3),'dark',T@Matrix.Translation((0,-.335,.2+k*.325)),.008,1);rbox((.16,.03,.022),'metal',T@Matrix.Translation((0,-.352,.26+k*.325)),.004,1);rbox((.1,.024,.045),'snow',T@Matrix.Translation((0,-.346,.17+k*.325)),.003,1)
-    # a snowman in the corner by the window
-    sx,sy=PO(-5.45,-10.7);faceX,faceY=PO(-3.2,-13.4);fa=math.atan2(faceY-sy,faceX-sx);D=lambda f,s,z:(sx+math.cos(fa)*f-math.sin(fa)*s,sy+math.sin(fa)*f+math.cos(fa)*s,z)
+    # next door: a snowman in the corner by the window
+    sx,sy=PO(-14.0,-10.55);faceX,faceY=PO(-11.8,-13.4);fa=math.atan2(faceY-sy,faceX-sx);D=lambda f,s,z:(sx+math.cos(fa)*f-math.sin(fa)*s,sy+math.sin(fa)*f+math.cos(fa)*s,z)
     for r,z,q in((.66,.42,.86),(.47,1.17,.92),(.33,1.76,.95)):blob((sx,sy,z),r,'snow',(1,1,q),.05,3)
     for f,z in((.46,1.36),(.5,1.14),(.46,.92)):blob(D(f,0,z),.045,'dark',(1,1,1),0,2)
     for s in(-.11,.11):blob(D(.3,s,1.84),.036,'dark',(1,1,1),0,2)
     for k in range(6):a=-.62+k*.25;blob(D(.3,.21*math.sin(a),1.75-.12*math.cos(a)),.02,'dark',(1,1,1),0,1)
     tube([D(.3,0,1.77),D(.44,.01,1.76),D(.6,.03,1.74)],[.045,.03,.006],'eWarm' if False else 'card',8)
-    lathe([(0,0),(.36,0),(.37,.03),(.25,.04),(.24,.34),(.2,.37),(0,.37)],'dark',Tr(sx,sy,2.0)@Rx(5),20);lathe([(.252,.05),(.252,.12)],'red',Tr(sx,sy,2.0)@Rx(5),20)
+    n=28;HT=Tr(sx,sy,1.99)@Rx(5);V=[(r*math.cos(i*6.2832/n)*(1+.06*math.sin(i*6.2832/n*3+j)),r*math.sin(i*6.2832/n)*(1+.05*math.cos(i*6.2832/n*2)),z+(.05*math.cos(i*6.2832/n*2+.6) if j in(1,2) else .03*math.sin(i*6.2832/n*2) if j>3 else 0)) for j,(r,z) in enumerate(((.2,0),(.46,.0),(.46,.025),(.25,.035),(.235,.2),(.17,.29),(.02,.24))) for i in range(n)];add(V,[(j*n+i,j*n+(i+1)%n,j*n+n+(i+1)%n,j*n+n+i) for j in range(6) for i in range(n)],'dark',HT);lathe([(.25,.045),(.246,.1)],'red',HT,20);box(sx,sy-.2,2.05,(.09,.09,.09),20,'red')
     tube([D(.33*math.cos(a),.33*math.sin(a),1.52+.02*math.sin(3*a)) for a in[i*math.pi/8 for i in range(16)]],.075,'red',8,closed=True);tube([D(.36,.1,1.5),D(.47,.13,1.3),D(.5,.14,1.06)],[.075,.07,.06],'red',8)
     for s in(-1,1):
         tube([D(0,s*.42,1.3),D(.06,s*.78,1.5),D(.05,s*1.12,1.78)],[.03,.024,.014],'bark',6)
         for p,q in(((.055,s*.96,1.66),(.16,s*1.2,1.62)),((.055,s*1.02,1.7),(-.02,s*1.06,1.92))):tube([D(*p),D(*q)],[.016,.008],'bark',5)
-    # two skeletons on sawn logs, in front of the stockings
+    # skeletons on fluted marble drums, in front of the stockings
     def skeleton(px,py,turn,k=1.):
         T=Tr(*PO(px,py),0,turn)@Matrix.Scale(k,4);P=lambda x,y,z:(T@Vector((x,y,z)))[:]
-        lathe([(0,0),(.4,0),(.36,.08),(.345,.5),(.36,.56),(0,.56)],'bark',T,20);lathe([(0,.561),(.335,.561),(.34,.55)],'beige',T,20);rbox((.2,.02,.12),'snow',T@Matrix.Translation((0,-.4,.44))@Rx(-14),.004,1)
+        n=56;prof=((0,1.),(.05,1.),(.05,.93),(.5,.93),(.5,1.03),(.56,1.03));V=[(((.4 if j in(0,1,4,5) else .385-(.016 if i%4<2 else 0))*r)*math.cos(i*6.2832/n),((.4 if j in(0,1,4,5) else .385-(.016 if i%4<2 else 0))*r)*math.sin(i*6.2832/n),z) for j,(z,r) in enumerate(prof) for i in range(n)];add(V,[(j*n+i,j*n+(i+1)%n,j*n+n+(i+1)%n,j*n+n+i) for j in range(5) for i in range(n)]+[tuple(5*n+i for i in range(n))],'yarn',T);rbox((.24,.15,.12),'snow',T@Matrix.Translation((.12,-.3,.62))@Rx(-20),.008,1)
         tube([P(0,0,.55),P(0,0,1.0)],.018,'metal',8);tube([P(0,.02,.98),P(0,.045,1.2),P(0,.03,1.42),P(0,0,1.6)],[.034,.03,.028,.024],'beige',8)
         blob(P(0,.01,.99),.12*k,'beige',(1.2,.6,.5),.1,2)
         for i in range(6): # ribs
@@ -274,14 +282,14 @@ if Z=='lobby':
         for s in(-1,1):blob(P(s*.05,-.135,1.785),.036*k,'dark',(1,.6,1),0,2)
         blob(P(0,-.152,1.725),.015*k,'dark',(1,.6,1.3),0,1)
         for i in range(7):rbox((.012,.012,.03),'snow',T@Matrix.Translation(((i-3)*.017,-.136,1.668)),.002,1)
-    skeleton(-5.85,-12.75,6);skeleton(-5.9,-14.6,-4,.94);skeleton(-5.85,-16.4,3,1.02)
+    skeleton(-14.05,-12.55,4);skeleton(-14.05,-14.2,-4,.96);skeleton(-14.05,-15.85,2,1.02)
     # the machine with a monster standing in it: a round steel base with pipes, and a bell over it that comes out of the ceiling
-    mx,my=PO(5.45,-11.35);MT=Tr(mx,my,0)
-    lathe([(0,0),(.98,0),(1.,.05),(1.,.16),(.86,.2),(.86,.3),(.8,.34),(.8,.62),(.88,.66),(.88,.76),(0,.76)],'metal',MT,28);lathe([(0,3.52),(.62,3.52),(.62,3.3),(.8,3.24),(.84,3.18),(.84,2.98),(.76,2.94),(.7,2.9),(0,2.9)],'metal',MT,28);lathe([(0,.762),(.72,.762),(.74,.77),(0,.775)],'dark',MT,28)
-    for i in range(10):a=i*.628;lathe([(0,0),(.035,0),(.035,.03),(0,.03)],'dark',Tr(mx+.93*math.cos(a),my+.93*math.sin(a),.16),8);lathe([(0,0),(.03,0),(.03,.03),(0,.03)],'dark',Tr(mx+.82*math.cos(a),my+.82*math.sin(a),2.96)@Ry(180),8)
-    for a in(.9,2.4,3.9,5.4):c,s=math.cos(a),math.sin(a);pipe([(mx+c*.78,my+s*.78,.48),(mx+c*1.18,my+s*1.18,.48),(mx+c*1.18,my+s*1.18,.02)],.075);lathe([(0,0),(.13,0),(.13,.04),(0,.04)],'dark',Tr(mx+c*1.18,my+s*1.18,0),12)
+    mx,my=PO(5.3,-14.45);MT=Tr(mx,my,0)
+    lathe([(0,0),(.92,0),(.95,.03),(.95,.12),(.86,.15),(.86,.25),(.78,.3),(.76,.36),(.76,.52),(.79,.55),(.86,.57),(.88,.61),(.88,.73),(.85,.77),(0,.77)],'cloth',MT,18);lathe([(0,3.52),(.5,3.52),(.5,3.4),(.76,3.34),(.86,3.27),(.88,3.2),(.88,3.12),(.84,3.09),(.84,3.0),(.88,2.97),(.88,2.88),(.84,2.83),(.76,2.83),(.74,2.87),(0,2.87)],'cloth',MT,18)
+    for a in(.9,2.4,3.9,5.4):c,s_=math.cos(a),math.sin(a);tube(bend([(mx+c*.7,my+s_*.7,.44),(mx+c*1.18,my+s_*1.18,.44),(mx+c*1.18,my+s_*1.18,.02)],.12),.08,'cloth',9);lathe([(0,0),(.14,0),(.14,.05),(0,.05)],'cloth',Tr(mx+c*1.18,my+s_*1.18,0),12);lathe([(0,0),(.12,0),(.12,.06),(0,.06)],'cloth',Matrix.Translation((mx+c*.77,my+s_*.77,.44))@Matrix.Rotation(a,4,'Z')@Ry(90),12)
+    a=.4;tube([(mx+.5,my,3.4),(mx+.9,my-.3,3.44)],.06,'cloth',8)
     marks['statue']=[mx,.775,-my]
-    for px,py,pz,ps,pa in((6.4,-18.55,0,.6,6),(6.42,-18.5,.6,.46,-9),(6.38,-17.8,0,.5,14)):box(*PO(px,py),pz,(ps,ps*.9,ps),pa)
+    for px,py,pz,ps,pa in((6.4,-9.95,0,.62,4),(6.42,-9.93,.62,.5,-7),(6.4,-19.6,0,.5,10)):box(*PO(px,py),pz,(ps,ps*.9,ps),pa)
     # floors upstairs, each with a drop ceiling below it and another one over it. The edge of every one is a dark girder with a band of pressed metal under it
     G1,G2=6.5,(13.5,17.5);EN,ES=8.8,-14.
     def gallery(x0,y0,x1,y1):
@@ -327,7 +335,7 @@ if Z=='lobby':
     for y,k in((-12.6,0),(-9.4,1),(-6.6,0),(-1.8,0),(.9,1),(3.9,0)):(shut if k else shop)(X1-.03,y,0,-90)
     for y,k in((-13.6,0),(-10.6,0),(-8.,1),(-4.2,0),(-.6,0),(2.1,1),(5.2,0)):(shut if k else shop)(X1-.03,y,U,-90)
     for y,k in((-13.,0),(-9.8,0),(-7.2,1),(-4.,0),(-.6,0),(2.,1),(5.,0)):(shut if k else shop)(X0+.03,y,U,90)
-    shut(X0+.03,-13.4,0,90);shop(X0+.03,5.2,0,90);shut(X0+.03,7.7,0,90)
+    shut(X0+.03,-13.4,0,90)
     for x,k in((-7.6,0),(-4.3,0),(-1.,1),(2.2,0),(5.6,0),(9.,1),(14.6,0)):(shut if k else shop)(x,Y0+.03,0,180);(shop if k else shut)(x,Y0+.03,U,180)
     for x,k in((-8.6,0),(0,1),(8.8,0),(15.2,1)):(shut if k else shop)(x,Y1-.03,U,0)
     for x,k in((-8.6,0),(-1.4,1),(1.4,1),(8.8,0),(15.2,0)):(shut if k else shop)(x,Y1-.03,0,0)
@@ -348,7 +356,9 @@ if Z=='lobby':
         for y in(-13.5,-9.1,-.1):
             for q,rr in((-.14,.055),(.06,.04)):pipe([(s*5.62,y+q,0),(s*5.62,y+q,H-1.3)],rr)
             for z in(.5,2.2,4.2):rbox((.05,.36,.05),'dark',Tr(s*5.64,y-.04,z),.01,1)
-    for x,y in((-10.86,3.2),(-10.86,9.4),(17.36,-15.8),(17.36,7.4)): # pairs of pale pipes that climb the wall and turn along it
+    for y in(2.42,10.25):
+        for q,rr in((0,.075),(.22,.055)):pipe([(-10.86,y+q,0),(-10.86,y+q,3.1)],rr)
+    for x,y in((17.36,-15.8),(17.36,7.4)): # pairs of pale pipes that climb the wall and turn along it
         for q,rr in((0,.075),(.24,.055)):pipe([(x,y+q,0),(x,y+q,2.5-q),(x,y-1.6 if y>8 else y+1.6,2.5-q)],rr)
     # red and green panels set into every ceiling, cold light high over the tree
     K=(GREEN,RED,GREEN,RED,GREEN,RED,GREEN)
@@ -363,7 +373,7 @@ if Z=='lobby':
     for y in(-10.4,.6,6.):lamp((12.25,y,5.2),COOL,60,.5)
     lamp((TX,TY,H+2.4),MOON,620,1.6)
     rack(-1.4,-16.35,0,2.6,2.7,.6,('card',),'dark');barrel(7.6,10.2);barrel(8.2,10.45,'green')
-    marks.update(spawn=[sp(-18.7,TY)],yaw=-math.pi/2,pc=[PO(-4.35,-19.51)[0],.765,-PO(-4.35,-19.51)[1]],pcr=math.pi/2,lampAt=[PO(-5.08,-19.54)[0],.765,-PO(-5.08,-19.54)[1]],tree=[TX,.02,-TY],hole=[TX,H+.5,-TY,4,4.5],mon=[],wreaths=[],stockings=[]);LS=(3072,3072)
+    marks.update(spawn=[sp(-18.7,TY)],yaw=-math.pi/2,pc=[PO(-6.31,-17.75)[0],.765,-PO(-6.31,-17.75)[1]],pcr=0.,lampAt=[PO(-6.34,-16.95)[0],.765,-PO(-6.34,-16.95)[1]],boxes=marks.get('boxes',[]),tree=[TX,.02,-TY],hole=[TX,H+.5,-TY,4,4.5],mon=[],wreaths=[],stockings=[]);LS=(3072,3072)
 if Z=='den': # what is past the two openings: one big room with a giant tree, wide halls all the way round it, and a big room off each hall: left, right and straight on. The game hangs it at (0, 3.4, -34)
     TR=(-10.5,-12.5,10.5,8.5);HH=4.;DH=3.2;W4=('wall','wains','ceil','floor')
     plan=[(-17.5,-20.,17.5,-15.,HH,*W4,1.3),(-17.5,-20.,-12.5,16.,HH,*W4,1.3),(12.5,-20.,17.5,16.,HH,*W4,1.3),(-17.5,11.,17.5,16.,HH,*W4,1.3),

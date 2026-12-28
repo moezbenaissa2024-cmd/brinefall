@@ -12,6 +12,7 @@ import { Match, SEAT, SIT } from './match.js';
 import { MODES, ZONES, INDOOR, dressZone, canvasTex, sign, FONT, MONO } from './dress.js';
 import { Touch } from './touch.js';
 import { Computer } from './computer.js';
+import { Stand, levelOf, rank, WEAR } from './stand.js';
 const $ = q => document.querySelector(q), UP = V3(0, 1, 0), v1 = V3(), v2 = V3(), v3 = V3(), qa = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), r3 = n => Math.round(n * 1000) / 1000;
 const store = { get: k => { try { return JSON.parse(localStorage.getItem('seamrip.' + k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('seamrip.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = THREE.NoToneMapping; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(1);
@@ -26,7 +27,7 @@ function drawTile(x, c) {
 }
 const zoneOf = e => MODES[e.mode].zone;
 class Game {
-  constructor() { this.COLORS = COLORS; this.zones = {}; this.dress = {}; this.others = new Map(); this.M = null; this.g = null; this.botN = 0; this.cards = {}; this.set = { turn: 0, arms: 0, vol: 0, gore: 0, look: 0, skin: 0, ...(store.get('set') || {}) }; this.touch = new Touch(); this.shake = 0; this.dark = 0; this.pw = 1; this.toasts = []; }
+  constructor() { this.COLORS = COLORS; this.zones = {}; this.dress = {}; this.others = new Map(); this.M = null; this.g = null; this.botN = 0; this.cards = {}; this.set = { turn: 0, arms: 0, vol: 0, gore: 0, look: 0, skin: 0, ...(store.get('set') || {}) }; this.touch = new Touch(); this.shake = 0; this.dark = 0; this.pw = 1; this.toasts = []; this.xp = Math.max(0, +store.get('xp') || 0); this.wins = store.get('wins') || {}; this.lastG = store.get('last') || ''; }
   /* ---------- loading ---------- */
   async boot() {
     load.total = 60; load.cb = () => { const p = Math.min(1, load.done / load.total); textApe.p = p; $('#pct').textContent = Math.round(p * 100) + '%'; }; makeEnv(renderer);
@@ -36,14 +37,14 @@ class Game {
     const dd = dressZone(D); joinZone(L, D, OFF); finishZone(D); await new Promise(r => setTimeout(r)); // the halls past the openings hang off the lobby
     for (const z of [L, T2, Mi, Fo]) { this.zones[z.name] = z; z.group.visible = false; scene.add(z.group); if (z.name === 'lobby') this.pc = new Computer(z, this.touch, this); this.dress[z.name] = dressZone(z); await new Promise(r => setTimeout(r)); finishZone(z); }
     this.dress.lobby.ticks.push(...dd.ticks); this.zones.mall = mall(L, D, OFF); this.dress.mall = this.dress.lobby; this.den = new Den(D, L); this.gun = revolver(); this.gun.visible = false; this.spud = potato(); this.spud.visible = false; scene.add(this.gun, this.spud);
-    this.body = new Ape(L, me.name, 0xffffff); this.body.root.visible = false; this.apes.add(this.body.root); this.hud(); this.armScreen(); this.setColor(store.get('color') || pick(Object.keys(COLORS))); this.apply(); this.toLobby(true);
+    this.body = new Ape(L, me.name, 0xffffff); this.body.root.visible = false; this.apes.add(this.body.root); this.hud(); this.armScreen(); this.stand = new Stand(this, L); this.setColor(store.get('color') || pick(Object.keys(COLORS))); this.apply(); this.toLobby(true);
     textApe.p = 1; renderer.compile(scene, camera); addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }); this.input(); let last = performance.now(); renderer.setAnimationLoop(n => { const dt = clamp((n - last) / 1000 || .001, .001, .05); last = n; this.frame(dt, n / 1000); });
   }
   get zone() { return this.zones[this.me.zoneN]; }
   actor(id) { return id === this.me.id ? this.me : this.others.get(id); }
   all() { return [this.me, ...this.others.values()]; }
   count() { return 1 + [...this.others.values()].filter(a => !a.bot).length; } playing() { return this.g ? this.g.i.filter(i => i[0] === 'p').length : 0; }
-  addActor(a) { this.others.set(a.id, a); this.apes.add(a.root); a.rig.root.traverse(o => o.frustumCulled = false); a.tag = sign([[a.name, 32, 44, '#ffffff', MONO]], 256, 64, { glow: '#000000' }); a.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: a.tag.t, transparent: true, depthWrite: false })); a.label.scale.set(.56, .14, 1); this.apes.add(a.label); a.zoneN ??= 'lobby'; }
+  addActor(a) { this.others.set(a.id, a); this.apes.add(a.root); a.rig.root.traverse(o => o.frustumCulled = false); a.tag = sign(this.tagOf(a), 256, 96, { glow: '#000000' }); a.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: a.tag.t, transparent: true, depthWrite: false })); a.label.scale.set(.56, .21, 1); this.apes.add(a.label); a.zoneN ??= 'lobby'; }
   /* ---------- talking ---------- */
   get micText() { return `MIC: ${this.voice.state}`; }
   micSaid() { const b = $('#mic'); b.textContent = this.voice.on ? 'MIC IS ON' : this.voice.state === 'OFF' ? 'TURN ON MIC' : this.micText; if (this.menuOn) this.drawMenu(); if (this.voice.state === 'BLOCKED') this.toast('MIC IS BLOCKED. ALLOW IT IN YOUR BROWSER'); }
@@ -55,12 +56,14 @@ class Game {
     V.tick(id => { const a = this.others.get(id); if (!a || a.zoneN !== me.zoneN || (!a.alive && me.alive)) return null; return a.spirit?.root.visible ? a.spirit.head : a.head; }, (id, v) => { const a = this.others.get(id); if (a) { a.lv = v; if (a.spirit) a.spirit.lv = v; } });
     for (const a of this.others.values()) if (a.bot && a.alive && !a.mon && a.root.visible) { a.gabT = (a.gabT ?? 4 + Math.random() * 14) - dt; if (a.gabT < 0) { a.gabT = 9 + Math.random() * 16; a.gab = .7 + Math.random() * .8; snd.ape(a.head); } }
   }
+  tagOf(a) { return a.bot ? [[a.name, 48, 44, '#ffffff', MONO]] : [[a.name, 34, 44, '#ffffff', MONO], [`[ LVL ${a.lvl || 1} ]`, 74, 26, rank(a.lvl || 1), MONO]]; }
+  earn(n) { const l = levelOf(this.xp).l; this.xp += n; store.set('xp', this.xp); const m = levelOf(this.xp).l; if (m > l) { this.toast(`LEVEL ${m}`); this.iam(); } this.stand.draw(); }
   dropActor(id) { const a = this.others.get(id); if (!a) return; this.others.delete(id); a.rip.reset(); a.setForm('ape'); a.root.removeFromParent(); a.label.removeFromParent(); }
   /* ---------- lobby, settings ---------- */
   apply() { const S = this.set, me = this.me; this.mood(); me.smooth = !!S.turn; me.armK = [1, 1.15, 1.32][S.arms]; snd.setVolume([1, .5, 0][S.vol]); this.gore.level = [2, 1, 0][S.gore]; }
   setting(k, v) { this.set[k] = v; store.set('set', this.set); this.apply(); if (this.menuOn) this.drawMenu(); }
   setName(n) { this.me.name = n.replace(/[^A-Z0-9 ]/gi, '').toUpperCase().slice(0, 12) || 'APE'; store.set('name', this.me.name); this.iam(); }
-  setColor(c) { if (!(c in COLORS)) c = 'PLUM'; this.me.colorName = c; this.me.setColor(COLORS[c]); this.body.setColor(COLORS[c]); store.set('color', c); this.iam(); }
+  setColor(c) { if (!(c in COLORS)) c = 'PLUM'; this.me.colorName = c; this.me.setColor(COLORS[c]); this.body.setColor(COLORS[c]); store.set('color', c); this.stand?.draw(); this.iam(); }
   toLobby(first) { const me = this.me; me.seat = null; me.ghost = false; this.look(me, 0); me.alive = true; me.frozen = false; me.mods = {}; this.heldBy = this.holding = null; me.setForm('ape'); me.blood(0); me.rip.reset(); this.unneck(); me.hideArms = false; this.grip = this.gripH = this.tug = this.selfTug = this.yank = null; this.body.limp = false; this.body.regrow(); this.body.root.visible = false; this.scareT = 0; this.poundT = null; me.pinned = false; me.sink = 0; camera.scale.set(1, 1, 1); this.gone = null; this.fadeTo = 0; if (this.fakeMon) this.fakeMon.root.visible = false; const s = this.zones.lobby.marks.spawn[0]; this.go('lobby', V3(s[0] + rand(-.8, .8), .1, s[2] + rand(-.6, .6)), (this.zones.lobby.marks.yaw || 0) + (first ? 0 : rand(-.25, .25))); this.role = null; }
   mood() { // cinematic: film colours, deep shadows, haze. plain: flat even light
     const n = this.me.zoneN, k = this.set.look ? 1 : 0; if (!FOG[n]) return; const [c, d, f] = (k ? FOG : FILM)[n]; scene.fog.color.set(c); scene.fog.density = d; scene.background.set(c); setFlat(...f);
@@ -77,16 +80,16 @@ class Game {
   wires() { return { status: () => { if (this.pc) this.pc.dirty = true; }, hosting: () => { this.me.id = 'p0'; }, join: id => { this.sendWho(); }, left: id => { this.M?.part(id); this.dropActor(id); this.sendWho(); },
     joined: id => { this.M && this.endMatch(); for (const k of [...this.others.keys()]) this.dropActor(k); this.me.id = id; this.g = null; this.toLobby(); this.iam(); this.toast('YOU ARE IN'); }, reset: () => { for (const k of [...this.others.keys()]) this.dropActor(k); this.M = null; this.g = null; this.me.id = 'p0'; this.toLobby(); },
     me: () => this.me.id, msg: (id, d) => this.net.role === 'host' ? this.fromClient(id, d) : this.fromHost(d) }; }
-  iam() { if (this.net?.role === 'client') this.net.up_({ t: 'iam', n: this.me.name, c: this.me.colorName }); else if (this.net?.role === 'host') this.sendWho(); }
-  sendWho() { if (this.net.role !== 'host') return; this.net.all({ t: 'who', L: this.all().map(a => [a.id, a.name, a === this.me ? COLORS[a.colorName] : a.color.getHex(), a.bot ? 1 : 0, a.bot ? 0 : this.net.pid(a.id)]) }); }
-  person(id, n, c, bot) { n = String(n).replace(/[^A-Z0-9 ]/gi, '').slice(0, 12) || 'APE'; let a = this.others.get(id); if (!a) { a = new Ape(this.zones.lobby, n, c); a.id = id; a.bot = !!bot; a.name = n; this.addActor(a); } if (a.name !== n) { a.name = n; a.tag.draw([[n, 32, 44, '#ffffff', MONO]]); } a.setColor(c); return a; }
+  iam() { if (this.net?.role === 'client') this.net.up_({ t: 'iam', n: this.me.name, c: this.me.colorName, l: levelOf(this.xp).l, p: this.set.pet ? 1 : 0, w: Math.max(0, WEAR.indexOf(this.set.wear || '')) }); else if (this.net?.role === 'host') this.sendWho(); }
+  sendWho() { if (this.net.role !== 'host') return; this.net.all({ t: 'who', L: this.all().map(a => [a.id, a.name, a === this.me ? COLORS[a.colorName] : a.color.getHex(), a.bot ? 1 : 0, a.bot ? 0 : this.net.pid(a.id), a === this.me ? levelOf(this.xp).l : a.lvl || 1, (a === this.me ? this.set.pet : a.pet) ? 1 : 0, a === this.me ? Math.max(0, WEAR.indexOf(this.set.wear || '')) : a.wear || 0]) }); }
+  person(id, n, c, bot, lvl = 1, pet = 0, wear = 0) { lvl = clamp(Math.floor(+lvl) || 1, 1, 999); n = String(n).replace(/[^A-Z0-9 ]/gi, '').slice(0, 12) || 'APE'; let a = this.others.get(id); if (!a) { a = new Ape(this.zones.lobby, n, c); a.id = id; a.bot = !!bot; a.name = n; a.lvl = lvl; this.addActor(a); } a.pet = !!pet; a.wear = clamp(wear | 0, 0, WEAR.length - 1); if (a.name !== n || a.lvl !== lvl) { a.name = n; a.lvl = lvl; a.tag.draw(this.tagOf(a)); } a.setColor(c); return a; }
   fromClient(id, d) {
-    if (d.t === 'iam') { this.person(id, d.n, COLORS[Object.hasOwn(COLORS, d.c) ? d.c : 'PLUM']); this.sendWho(); }
+    if (d.t === 'iam') { this.person(id, d.n, COLORS[Object.hasOwn(COLORS, d.c) ? d.c : 'PLUM'], 0, d.l, d.p, d.w); this.sendWho(); }
     else if (d.t === 'me') { const a = this.others.get(id); if (a) this.takePose(a, d.p); }
     else if (d.t === 'rq') { if (d.k === 'enter') this.hostEnter(id, d.m); if (d.k === 'part') this.M?.part(id); if (d.k === 'act') this.M?.act(id, d.at); if (d.k === 'claw') this.claw(id, d.at, d.h); if (d.k === 'off') this.headOff(id); if (d.k === 'hit') this.M?.punch(id, d.at); if (d.k === 'grab') this.M?.grab(id, d.at, d.h); if (d.k === 'drop') this.M?.drop(id); if (d.k === 'over') this.fire({ k: 'home', id }); }
   }
   fromHost(d) {
-    if (d.t === 'who' && Array.isArray(d.L)) { const keep = new Set(); this.pids = new Map(); for (const [id, n, c, b, q] of d.L.slice(0, 24)) { keep.add(id); if (id !== this.me.id) { this.person(id, n, +c || 0, b); if (!b && typeof q === 'string' && q) this.pids.set(id, q.slice(0, 80)); } } for (const k of [...this.others.keys()]) if (!keep.has(k)) this.dropActor(k); }
+    if (d.t === 'who' && Array.isArray(d.L)) { const keep = new Set(); this.pids = new Map(); for (const [id, n, c, b, q, lv, pt, wr] of d.L.slice(0, 24)) { keep.add(id); if (id !== this.me.id) { this.person(id, n, +c || 0, b, lv, pt, wr); if (!b && typeof q === 'string' && q) this.pids.set(id, q.slice(0, 80)); } } for (const k of [...this.others.keys()]) if (!keep.has(k)) this.dropActor(k); }
     if (d.t === 'w') { for (const [id, p] of d.a) { const a = this.others.get(id); if (a) this.takePose(a, p); } this.g = d.g; this.den.unpack(d.n); }
     if (d.t === 'ev') this.on(d.e);
   }
@@ -112,7 +115,8 @@ class Game {
     if (e.k === 'shot' && me.zoneN === 'table') this.shot(e);
     if (e.k === 'pass' && me.zoneN === 'table') { const a = this.actor(e.id); this.spudFrom = this.spud.position.clone(); this.spudT = 0; snd.whoosh(a?.head, .5); if (e.id === me.id) { this.toast('PASS IT ON'); me.buzz(true, .9, 100); } }
     if (e.k === 'dark' && me.zoneN === 'table') { snd.power(V3(0, 4, 0)); if (e.on && this.role === 'killer' && me.alive) this.toast('YOU HAVE THE GUN. SHOOT SOMEONE IN THE DARK'); }
-    if (e.k === 'tear') this.tear(e); if (e.k === 'kill') this.die(e); if (e.k === 'end' && me.zoneN !== 'lobby') { this.toast(e.msg); snd.play(me.alive ? 'win' : 'lose', null, { v: .8 }); }
+    if (e.k === 'tear') this.tear(e); if (e.k === 'kill') this.die(e); if (e.k === 'kill' && this.g?.mi === me.id && e.by === me.id && e.id !== me.id) this.earn(5); if (e.k === 'end' && this.g?.i.includes(me.id)) { const m = this.g.m, mon = MODES[m]?.mon, won = this.g.mi === me.id ? /TORE EVERYONE/.test(e.msg) : me.alive, k = mon ? 'monster' : m; this.lastG = k; store.set('last', k); if (won) { this.wins[k] = (this.wins[k] || 0) + 1; store.set('wins', this.wins); } this.earn(10 + (won ? mon ? 30 : 25 : 0)); }
+    if (e.k === 'end' && me.zoneN !== 'lobby') { this.toast(e.msg); snd.play(me.alive ? 'win' : 'lose', null, { v: .8 }); }
     if (e.k === 'over') { this.g = null; if (e.ids.includes(me.id) && me.zoneN !== 'lobby') { this.toLobby(); if (MODES[e.m]?.mon) { this.pickT = 1.2; } } for (const id of e.ids) { const a = this.others.get(id); if (a && !a.bot) { a.limp = false; a.flat = null; a.root.rotation.x = 0; a.alive = true; a.regrow(); a.setForm('ape'); a.seat = null; } } }
   }
   grabbed({ id, by, on, h }) {
@@ -313,7 +317,7 @@ class Game {
     if (this.menuOn && !me.vr) { me.keys = {}; } me.update(dt, z); this.carried(dt); this.findTarget(); this.clawing(dt); if (me.vr) this.touch.hands(me);
     if (this.net.host) for (const a of this.others.values()) if (a.net && !a.bot) { a.head.copy(a.net.H); a.pos.set(a.net.H.x, Math.max(0, a.net.H.y - (a.form !== 'ape' ? 1.95 : TALL)), a.net.H.z); a.yaw = a.net.y; }
     this.talk(dt); this.actors(dt, t); this.spirits(dt, t); this.monster(dt); if (this.den.tick(dt, me, this.all().filter(a => a.zoneN === 'lobby'), this.net.role !== 'client', (id, by) => this.fire({ k: 'kill', id, by, how: 'maul' })) && me.alive) this.chased = true; this.props(dt, t); this.body.root.visible && this.body.anim(dt); if (this.body.limp && this.body.root.visible) { const B = this.body, l = clamp((B.fall += dt) / .75, 0, 1) ** 2, y = Math.max(0, B.pos.y); B.root.rotation.set(-1.45 * l, B.yaw, 0, 'YXZ'); B.root.position.y += (y * -1 + .2) * l; } if (this.body.root.visible) this.body.rip.tick(dt, this.gore, z, true);
-    me.rip.tick(dt, this.gore, z, me.alive); this.gore.update(dt, z); for (const f of this.dress[me.zoneN].ticks) f(dt, t); this.pc.tick(dt);
+    me.rip.tick(dt, this.gore, z, me.alive); this.gore.update(dt, z); for (const f of this.dress[me.zoneN].ticks) f(dt, t); this.pc.tick(dt); this.stand.tick(dt, t);
     // power: lights-out in Breaking Point, a nervous flicker near the monster
     const want = g?.d && me.zoneN === 'table' ? (this.role === 'killer' && me.alive ? .16 : .012) : this.monNear < 9 ? 1 - .4 * Math.max(0, Math.sin(t * 31) * Math.sin(t * 7.3)) : 1; if (Math.abs(want - this.pw) > .002) { this.pw = g?.d ? damp(this.pw, want, 9, dt) : damp(this.pw, want, 14, dt); setPower(this.pw); } me.flick = g?.d ? 0 : 1; if (INDOOR(me.zoneN)) me.flick = 0;
     if (this.pickT > 0 && (this.pickT -= dt) <= 0 && !me.vr && me.zoneN === 'lobby' && !this.menuOn) { this.showMenu(true); this.sub = 'M'; this.drawMenu(); }
@@ -331,7 +335,7 @@ class Game {
         else { a.root.visible = true; a.label.visible = false; const l = clamp(t / .4, 0, 1); a.root.rotation.set(-1.45 * l, a.yaw, 0, 'YXZ'); a.root.position.y = a.flatY + .2 * l; a.root.scale.set(APE * (1 + .35 * f + hit), APE * (1 + .2 * f), APE * (1 - .8 * f - hit)); if ((a.fs = (a.fs || 0) - dt) < 0 && t > .7 && !a.limp) { a.fs = .36; if (t < 4.1) { this.gore.pulp(a.zone, a.root.position.clone().setY(a.flatY + .25)); a.blood(.25 + .6 * f); } } a.rig.light(dt, a.zone); if (a.limp) a.rip.tick(dt, this.gore, a.zone, t < 5); continue; } }
       const here = a.zoneN === me.zoneN && !(a.hidden && !a.corpse) && !(a.bot && !a.alive && !a.corpse); a.root.visible = here && !a.mon; if (a.mon) a.mon.root.visible = here; const d = a.head.distanceTo(cam); a.label.visible = here && a.alive && d < (!INDOOR(me.zoneN) ? 6 : 14) && !(this.g?.d) && a.id !== this.g?.mi; if (!here) { a.rip.tick(dt, this.gore, a.zone, false); continue; }
       a.fear = a.seat && this.g?.a === a.id ? true : false; const g = this.g, turn = g?.u === a.id && g.s === 'aim'; a.aim = null; if (a.seat && a.alive) { const T = turn && g.a ? this.actor(g.a) : null; if (T) { a.aim = T === a ? a.head.clone().add(V3(0, -.05, 0)) : T.head.clone(); a.lookY = T === a ? 0 : clamp(Math.atan2(Math.sin(Math.atan2(T.head.x - a.pos.x, T.head.z - a.pos.z) - a.yaw), Math.cos(Math.atan2(T.head.x - a.pos.x, T.head.z - a.pos.z) - a.yaw)), -1.2, 1.2); } else { const U = g?.u && g.u !== a.id && this.actor(g.u); if (U) { const w = Math.atan2(U.head.x - a.pos.x, U.head.z - a.pos.z) - a.yaw; a.lookY = clamp(Math.atan2(Math.sin(w), Math.cos(w)), -1.1, 1.1); } else a.lookY = Math.sin(t * .6 + a.off) * .7; } }
-      a.rig.u.uMark.value = damp(a.rig.u.uMark.value, this.target === a.id ? .75 : 0, 14, dt); { const kp = a.pose; if (a.corpse) a.pose = null; a.anim(dt); a.pose = kp; } a.rip.tick(dt, this.gore, a.zone, true); a.label.position.copy(a.head).y += .4;
+      a.rig.u.uMark.value = damp(a.rig.u.uMark.value, this.target === a.id ? .75 : 0, 14, dt); { const kp = a.pose; if (a.corpse) a.pose = null; a.anim(dt); a.pose = kp; } a.rip.tick(dt, this.gore, a.zone, true); a.label.position.copy(a.head).y += a.wear ? .62 : .4;
     }
   }
   seatOf(a) { let b = null, bd = 1e9; const H = a.keep?.H; if (!H) return null; for (const s of this.zones.table.marks.seats) { const d = Math.hypot(s[0] - H.x, s[2] - H.z); if (d < bd) { bd = d; b = s; } } return b && V3(b[0] * SIT, SEAT, b[2] * SIT); }
