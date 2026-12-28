@@ -32,7 +32,7 @@ const slicer = buf => { let o = 0; return (T, n) => { const b = n * T.BYTES_PER_
 export const clock = { value: 0 };
 export const look = { pow: 1, tint: new THREE.Color(1, 1, 1), env: null };
 export const worldMats = [];
-const SCALE = { floor: .5, conc: .25, wall: .3, ceil: .42, brick: .55, metal: .6, wood: .42, felt: .6, snow: .5 };
+const SCALE = { floor: .5, conc: .25, wall: .3, ceil: .42, brick: .55, metal: .6, wood: .42, felt: .6, snow: .5, dirt: .42, bark: .55 };
 export const T = {};
 export async function loadTextures() {
   await Promise.all(Object.keys(SCALE).map(async n => {
@@ -276,7 +276,7 @@ const _sw = V3();
 /* ---------- navigation ---------- */
 const CS = .5;
 function buildNav(z) {
-  const R = { mill: 32, lobby: 18, table: 8, den: 52 }[z.name], W = Math.round(R * 2 / CS), G = new Uint8Array(W * W), p = V3(), dn = V3(0, -1, 0);
+  const R = { mill: 32, lobby: 21, table: 8, den: 52, forest: 34 }[z.name], W = Math.round(R * 2 / CS), G = new Uint8Array(W * W), p = V3(), dn = V3(0, -1, 0);
   const free = (x, y, zz, r) => { let f = true; p.set(x, y, zz); z.bvh.shapecast({ intersectsBounds: b => f && b.distanceToPoint(p) < r, intersectsTriangle: t => { t.closestPointToPoint(p, _cp); if (_cp.distanceToSquared(p) < r * r) { f = false; return true; } } }); return f; };
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = -R + (i + .5) * CS, y = -R + (j + .5) * CS; const h = ray(z, p.set(x, .9, y), dn, 1.2); const big = z.name === 'den'; if (h && h.point.y < .3 && free(x, .75, y, big ? .58 : .42) && free(x, 1.55, y, big ? .58 : .36) && (!big || free(x, 2.2, y, .38))) G[j * W + i] = 1; }
   // keep only the area reachable from the spawn
@@ -285,8 +285,10 @@ function buildNav(z) {
   if (z.name === 'den') for (let j = 0; j < W; j++) if (-R + (j + .5) * CS > 18.4) for (let i = 0; i < W; i++) K[j * W + i] = 0; // nothing that hunts may step up to the openings
   z.nav.G = K; z.nav.free = []; for (let i = 0; i < K.length; i++) if (K[i]) z.nav.free.push(i);
 }
-export function cellNear(z, x, y) { const { R, W, G } = z.nav, i = clamp(Math.floor((x + R) / CS), 1, W - 2), j = clamp(Math.floor((y + R) / CS), 1, W - 2); for (let r = 0; r < 12; r++) { let b = -1, bd = 1e9; for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) if (Math.max(Math.abs(a), Math.abs(c)) === r) { const q = i + a, w = j + c; if (q > 0 && w > 0 && q < W - 1 && w < W - 1 && G[w * W + q] && a * a + c * c < bd) { bd = a * a + c * c; b = w * W + q; } } if (b >= 0) return b; } return j * W + i; }
-export const cellPos = (z, c, o = V3()) => { const { R, W } = z.nav; return o.set(-R + (c % W + .5) * CS, 0, -R + (Math.floor(c / W) + .5) * CS); };
+export function cellNear(z, x, y) { x -= z.nav.x || 0; y -= z.nav.z || 0; const { R, W, G } = z.nav, i = clamp(Math.floor((x + R) / CS), 1, W - 2), j = clamp(Math.floor((y + R) / CS), 1, W - 2); for (let r = 0; r < 12; r++) { let b = -1, bd = 1e9; for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) if (Math.max(Math.abs(a), Math.abs(c)) === r) { const q = i + a, w = j + c; if (q > 0 && w > 0 && q < W - 1 && w < W - 1 && G[w * W + q] && a * a + c * c < bd) { bd = a * a + c * c; b = w * W + q; } } if (b >= 0) return b; } return j * W + i; }
+export const cellPos = (z, c, o = V3()) => { const { R, W, x = 0, y = 0, z: q = 0 } = z.nav; return o.set(x - R + (c % W + .5) * CS, y, q - R + (Math.floor(c / W) + .5) * CS); };
+// the whole lobby map as somewhere to play: the same walls, and the big halls' walking map moved to where the halls hang
+export function mall(L, D, p) { const f = D.nav.free, S = []; const m = { ...L, name: 'mall', nav: { ...D.nav, x: p.x, y: p.y, z: p.z } }; for (let i = 0; i < 400 && S.length < 26; i++) { const c = cellPos(m, pick(f)); if (S.every(s => Math.hypot(s[0] - c.x, s[2] - c.z) > 6)) S.push([c.x, c.y + .1, c.z]); } m.marks = { ...L.marks, spawn: S, mon: [[0, .1, 5.5]], vents: [] }; return m; }
 export const randomSpot = (z, from, min = 0) => { for (let i = 0; i < 30; i++) { const p = cellPos(z, pick(z.nav.free)); if (!from || p.distanceTo(from) > min) return p; } return cellPos(z, pick(z.nav.free)); };
 let gS, cF, stamp = 0, sV;
 export function findPath(z, a, b) {
@@ -299,7 +301,7 @@ export function findPath(z, a, b) {
   if (!ok) return []; const P = []; for (let c = e; c >= 0; c = cF[c]) P.push(cellPos(z, c)); P.reverse();
   const o = []; let i = 0; while (i < P.length - 1) { let j = Math.min(P.length - 1, i + 14); while (j > i + 1 && !gridLos(z, P[i], P[j])) j--; o.push(P[j]); i = j; } return o;
 }
-export function gridLos(z, a, b) { const { R, W, G } = z.nav, d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / .22); for (let i = 0; i <= n; i++) { const t = i / Math.max(1, n); if (!G[Math.floor((a.z + (b.z - a.z) * t + R) / CS) * W + Math.floor((a.x + (b.x - a.x) * t + R) / CS)]) return false; } return true; }
+export function gridLos(z, a, b) { const { R, W, G, x: X = 0, z: Z = 0 } = z.nav, d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / .22); for (let i = 0; i <= n; i++) { const t = i / Math.max(1, n); if (!G[Math.floor((a.z - Z + (b.z - a.z) * t + R) / CS) * W + Math.floor((a.x - X + (b.x - a.x) * t + R) / CS)]) return false; } return true; }
 
 /* ---------- gore ---------- */
 // nine real-looking splats: torn pools, thrown streaks and showers of fine droplets, all hard edged like the stuff itself

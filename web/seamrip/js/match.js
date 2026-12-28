@@ -1,12 +1,13 @@
 // The referee. Only the room's host runs this; everybody else sees its events and snapshots.
 import { V3, rand, pick, snd, randomSpot, cellNear, cellPos, los, gridLos } from './engine.js';
 import { Ape, Monster, COLORS } from './actors.js';
-import { MODES } from './dress.js';
+import { MODES, INDOOR } from './dress.js';
 const NAMES = ['MOPSY', 'PATCHES', 'FIZZ', 'NUGGET', 'TINSEL', 'BISCUIT', 'WOBBLE', 'PICKLE', 'SOCKS', 'TOFFEE', 'RAGGY', 'BUBBLES', 'CRUMB', 'NOODLE', 'WAFFLE'];
-const RULES = { hunt: { bots: 5, time: 300 }, monster: { bots: 7, time: 240 }, fight: { bots: 6, time: 600 }, classic: { bots: 0, need: 2 }, loaded: { bots: 0, need: 2 }, potato: { bots: 0, need: 2 }, breaking: { bots: 0, need: 3 } }; // the roulette table is for real players only
+const RULES = { hunt: { bots: 5, time: 300 }, forest: { bots: 7, time: 240 }, mall: { bots: 7, time: 240 }, fight: { bots: 6, time: 600 }, classic: { bots: 0, need: 2 }, loaded: { bots: 0, need: 2 }, potato: { bots: 0, need: 2 }, breaking: { bots: 0, need: 3 } }; // the roulette table is for real players only
 export const SEAT = .49, SIT = .968; // a hand's width off the back of the chair
 export class Match {
-  constructor(G, mode, id) { this.G = G; this.mode = mode; this.phase = 'wait'; this.t = G.net.online ? 10 : 3; this.ids = [id]; this.sub = ''; this.st = 0; this.turn = null; this.dark = 0; this.msg = ''; this.bots = []; this.votes = {}; this.aim = null; }
+  constructor(G, mode, id) { this.G = G; this.mode = mode; this.phase = 'wait'; this.wait = MODES[mode].zone === 'table' ? 5 : 10; this.t = G.net.online || this.wait === 5 ? this.wait : 3; this.ids = [id]; this.sub = ''; this.st = 0; this.turn = null; this.dark = 0; this.msg = ''; this.bots = []; this.votes = {}; this.aim = null; }
+  get hunted() { return !!MODES[this.mode].mon; }
   get zone() { return this.G.zones[MODES[this.mode].zone]; }
   who(id) { return this.G.actor(id); }
   live() { return this.ids.filter(i => this.who(i)?.alive); }
@@ -14,30 +15,30 @@ export class Match {
   say(m) { this.msg = m; }
   join(id) { if (this.phase === 'wait' && !this.ids.includes(id) && this.ids.length < 20) this.ids.push(id); }
   get short() { return Math.max(0, (RULES[this.mode].need || 0) - this.ids.length); }
-  part(id) { if (this.grabs) { this.free(id); this.drop(id); } this.ids = this.ids.filter(i => i !== id); delete this.votes[id]; if (!this.humans().length) return this.G.endMatch(); if (this.phase !== 'run') return; if (id === this.monId) this.finish('BUTTONS WENT HOME. APES WIN'); else if (this.turn === id) { this.turn = null; this.mode === 'potato' ? this.deal() : this.next(); } }
+  part(id) { if (this.grabs) { this.free(id); this.drop(id); } this.ids = this.ids.filter(i => i !== id); delete this.votes[id]; if (!this.humans().length) return this.G.endMatch(); if (this.phase !== 'run') return; if (id === this.monId) this.finish('THE MONSTER WENT HOME. APES WIN'); else if (this.turn === id) { this.turn = null; this.mode === 'potato' ? this.deal() : this.next(); } }
   start() {
     const G = this.G, z = this.zone, R = RULES[this.mode], table = z.name === 'table'; this.phase = 'run'; this.t = R.time || 0;
     const names = [...NAMES].sort(() => Math.random() - .5), cols = Object.values(COLORS); while (this.ids.length < R.bots) { const id = 'b' + (++G.botN), a = new Ape(z, names.pop(), pick(cols)); a.id = id; a.bot = true; a.brain = { t: rand(3), brave: Math.random() }; G.addActor(a); this.bots.push(a); this.ids.push(id); }
-    const humans = this.humans(); if (this.mode === 'monster') this.monId = pick(humans); if (this.mode === 'breaking') this.killer = pick(this.ids);
+    const humans = this.humans(); if (this.hunted) this.monId = pick(humans); if (this.mode === 'breaking') this.killer = pick(this.ids);
     const spots = {}, S = [...z.marks.spawn].sort(() => Math.random() - .5), seats = z.marks.seats; let k = 0;
     if (table) { const gap = 10 / this.ids.length; this.ids.sort(() => Math.random() - .5); this.ids.forEach((id, i) => { const n = gap >= 1 ? Math.floor(i * gap) : i < 10 ? i : 10 + Math.floor((i - 10) * 10 / (this.ids.length - 10)), q = seats[n]; /* ten chairs, then the ones between them */ spots[id] = [q[0] * SIT, SEAT, q[2] * SIT, Math.atan2(-q[0], -q[2]), 1]; }); this.order = [...this.ids].sort((a, b) => Math.atan2(spots[a][0], spots[a][2]) - Math.atan2(spots[b][0], spots[b][2])); }
-    else this.ids.forEach(id => { const q = id === this.monId ? z.marks.mon[0] : S[k++ % S.length]; spots[id] = [q[0] + rand(-.8, .8), .2, q[2] + rand(-.8, .8), rand(6.28), 0]; });
+    else this.ids.forEach(id => { const q = id === this.monId ? z.marks.mon[0] : S[k++ % S.length]; const c = cellPos(z, cellNear(z, q[0] + rand(-.8, .8), q[2] + rand(-.8, .8))); spots[id] = id === this.monId ? [q[0], .2, q[2], Math.PI, 0] : [c.x, c.y + .2, c.z, rand(6.28), 0]; });
     G.fire({ k: 'start', mode: this.mode, spots, mon: this.monId }); G.sendWho();
     if (this.mode === 'hunt') { const m = z.marks.mon[0]; this.mon = new Monster(z, 'buttons', cellPos(z, cellNear(z, m[0], m[2]))); this.peace = 10; this.say('HIDE. HE WAKES UP IN 10 SECONDS'); }
     if (this.mode === 'fight') { this.peace = 5; this.hp = {}; for (const i of this.ids) this.hp[i] = 100; this.grabs = {}; this.say('FISTS UP IN 5 SECONDS'); }
-    if (this.mode === 'monster') { this.peace = 8; this.say(`${this.who(this.monId)?.name} IS BUTTONS. RUN`); }
+    if (this.hunted) { this.peace = 8; this.say(`${this.who(this.monId)?.name} IS THE MONSTER. RUN`); }
     if (this.mode === 'breaking') for (const id of humans) G.tell(id, { k: 'role', killer: id === this.killer });
     if (table) { this.sub = 'intro'; this.st = 4; this.say({ classic: 'SIX CHAMBERS. ONE BULLET', loaded: 'EVERY CLICK ADDS A BULLET', potato: 'DO NOT BE HOLDING IT', breaking: 'ONE OF YOU IS THE KILLER' }[this.mode]); }
   }
   kill(id, by, how) { const a = this.who(id); if (!a?.alive || !this.ids.includes(id)) return; if (this.grabs) { this.free(id); this.drop(id); } this.G.fire({ k: 'kill', id, by, how }); }
   finish(msg) { if (this.phase === 'end') return; this.phase = 'end'; this.t = 7; this.dark = 0; this.sub = 'end'; this.turn = null; this.say(msg); this.G.fire({ k: 'end', msg }); }
   tick(dt) {
-    if (this.phase === 'wait' && this.short) { this.t = 10; return; }
+    if (this.phase === 'wait' && this.short) { this.t = this.wait; return; }
     if (this.phase === 'wait') { if ((this.t -= dt) <= 0) this.start(); return; }
     if (this.phase === 'end') { if ((this.t -= dt) <= 0) this.G.endMatch(); return; }
     if (this.zone.name === 'table') return this.table(dt);
     this.t -= dt; const L = this.live(), prey = L.filter(i => i !== this.monId); if (this.peace > 0 && (this.peace -= dt) <= 0) { this.say(''); this.G.fire({ k: 'wake' }); }
-    for (const b of this.bots) if (b.alive) for (const id of L) { const o = this.who(id); if (o === b) continue; const x = b.pos.x - o.pos.x, z = b.pos.z - o.pos.z, d = Math.hypot(x, z); if (d < .92 && Math.abs(b.pos.y - o.pos.y) < 1.4) { const k = (.92 - d) * Math.min(1, dt * 14) / (d || 1), s = V3(b.pos.x + (d ? x : 1) * k, b.pos.y, b.pos.z + z * k); if (gridLos(this.zone, b.pos, s)) b.pos.copy(s); } } // nobody stands inside anybody
+    for (const b of this.bots) if (b.alive) for (const id of L) { const o = this.who(id); if (o === b) continue; const x = b.pos.x - o.pos.x, z = b.pos.z - o.pos.z, d = Math.hypot(x, z); if (d < .92 && Math.abs(b.pos.y - o.pos.y) < 1.4 && (id !== this.monId)) { const k = (.92 - d) * Math.min(1, dt * 14) / (d || 1), s = V3(b.pos.x + (d ? x : 1) * k, b.pos.y, b.pos.z + z * k); if (gridLos(this.zone, b.pos, s)) b.pos.copy(s); } } // nobody stands inside anybody
     if (this.mode === 'fight') return this.brawl(L, dt);
     if (this.mon) { this.mon.ai(dt, { targets: L.map(i => this.who(i)), peace: this.peace > 0, alert: () => {}, onKill: (m, v) => this.kill(v.id, 'BUTTONS', 'claw') }); }
     const M = this.mon || this.who(this.monId); for (const b of this.bots) if (b.alive) this.run(b, M, dt);
@@ -66,7 +67,7 @@ export class Match {
   }
   // an ape with nobody inside it: wanders, listens, and runs for its life
   run(b, M, dt) {
-    const B = b.brain; if (!M) return; B.t -= dt; const d = Math.hypot(M.pos.x - b.pos.x, M.pos.z - b.pos.z), sees = d < 13 && los(this.zone, b.head, V3(M.pos.x, 1.6, M.pos.z)), scared = sees || d < 4.5; if (scared && !B.run) { B.run = 4; B.go = null; b.yell = .9; snd.ape(b.head); }
+    const B = b.brain; if (!M) return; B.t -= dt; const d = Math.hypot(M.pos.x - b.pos.x, M.pos.z - b.pos.z), sees = d < 13 && los(this.zone, b.head, M.head || V3(M.pos.x, 1.6, M.pos.z)), scared = sees || (d < 4.5 && Math.abs(M.pos.y - b.pos.y) < 2.5); if (scared && !B.run) { B.run = 4; B.go = null; b.yell = .9; snd.ape(b.head); }
     if (B.run > 0) { B.run -= dt; if (!B.go || B.t < 0 || b.pos.distanceTo(B.go) < 1.2) { B.t = 1.4; let best = null, bs = -1e9; for (let i = 0; i < 9; i++) { const s = randomSpot(this.zone, b.pos, 4), q = Math.hypot(s.x - M.pos.x, s.z - M.pos.z) - b.pos.distanceTo(s) * .55; if (q > bs) { bs = q; best = s; } } B.go = best; } b.noise = .9; b.goto(B.go, dt, 4.3 + B.brave * .5); return; } B.run = 0;
     if (!B.go || b.pos.distanceTo(B.go) < 1) { if (B.t < 0) { B.go = randomSpot(this.zone, b.pos, 5); B.t = rand(4, 12); } b.vel.multiplyScalar(Math.exp(-6 * dt)); b.noise = .1; b.lookY = Math.sin(performance.now() / 900 + b.off) * .9; return; } b.lookY = 0; b.noise = .5; b.goto(B.go, dt, 2.3 + B.brave);
   }

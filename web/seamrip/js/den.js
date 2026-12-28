@@ -14,7 +14,7 @@ export class Den {
   inside(p) { return p.z < -34 + EDGE && p.y > 3; }
   // people = everyone standing in the lobby map. Only the room's host moves the monsters; the rest follow the numbers it sends
   tick(dt, me, people, host, kill) {
-    const near = me.zoneN === 'lobby' && me.head.z < -6 && me.head.y > 2.6, T = []; for (const a of people) { let q = this.prey.get(a.id); if (!q) this.prey.set(a.id, q = { id: a.id, pos: V3(), head: V3() }); q.alive = a.alive && !a.ghost && !(this.dead.get(a.id) > performance.now()); q.noise = a.noise; q.lamp = a.lamp; q.head.copy(a.head).sub(OFF); q.pos.set(q.head.x, Math.max(0, q.head.y - .95), q.head.z); if (q.alive && this.inside(a.head)) T.push(q); }
+    const mall = me.zoneN === 'mall' && me.head.z < -6, near = me.zoneN === 'lobby' && me.head.z < -6 && me.head.y > 2.6, T = []; for (const a of people) { let q = this.prey.get(a.id); if (!q) this.prey.set(a.id, q = { id: a.id, pos: V3(), head: V3() }); q.alive = a.alive && !a.ghost && !(this.dead.get(a.id) > performance.now()); q.noise = a.noise; q.lamp = a.lamp; q.head.copy(a.head).sub(OFF); q.pos.set(q.head.x, Math.max(0, q.head.y - .95), q.head.z); if (q.alive && this.inside(a.head)) T.push(q); }
     snd.shift = OFF; try {
       for (const m of this.mons) {
         const ox = m.pos.x, oz = m.pos.z; if (host) { if (!T.length && !near) { m.root.visible = false; continue; } if (m.state === 'roam' && T.length && (m.itch = (m.itch ?? 6) - dt) < 0) { m.itch = 9 + Math.random() * 9; const q = T[Math.random() * T.length | 0].pos; let b = null, bd = 1e9; for (let i = 0; i < 60; i++) { const s = randomSpot(this.z), d = Math.abs(s.distanceTo(q) - 5); if (d < bd) { bd = d; b = s; } } m.goal = b; m.gt = 22; } // wandering, but it always drifts towards whoever came in
@@ -24,7 +24,7 @@ export class Den {
         m.root.visible = near && !(me.pinned && m.k.crawl) && Math.hypot(m.pos.x - me.head.x, m.pos.z - me.head.z + OFF.z) < 46; if (m.root.visible) m.anim(dt);
       }
     } finally { snd.shift = null; }
-    const a = this.top; a.root.visible = near; if (near) { a.anim(dt); const r = a.rig, b = r.b, s = Math.sin(performance.now() / 1300) * .012, h = this.hand.set(-.36, .6 + s, .16); /* right arm out to the side, palm up, the present resting on it */ const q = r.ik('uarmR', 'larmR', 'handR', h, this.pole); b.handR.quaternion.copy(q).invert().multiply(this.up); b.head.rotation.set(.32, Math.sin(performance.now() / 2600) * .3, 0); this.gift.position.set(-.45, .625 + s, .16); }
+    const a = this.top; a.root.visible = near || mall; if (near || mall) { a.anim(dt); const r = a.rig, b = r.b, s = Math.sin(performance.now() / 1300) * .012, h = this.hand.set(-.36, .6 + s, .16); /* right arm out to the side, palm up, the present resting on it */ const q = r.ik('uarmR', 'larmR', 'handR', h, this.pole); b.handR.quaternion.copy(q).invert().multiply(this.up); b.head.rotation.set(.32, Math.sin(performance.now() / 2600) * .3, 0); this.gift.position.set(-.45, .625 + s, .16); }
     let hot = false; if (near) for (const m of this.mons) if (m.state === 'chase' && Math.hypot(m.pos.x - me.head.x, m.pos.z - me.head.z + OFF.z) < 14 && this.inside(me.head)) hot = true; return hot;
   }
   pack() { return this.mons.map(m => [r2(m.pos.x), r2(m.pos.z), r2(m.yaw), ['roam', 'chase', 'search', 'feed'].indexOf(m.state), r2(m.lift), ['wind', 'go', 'rest'].indexOf(m.gear), r2(Math.max(0, m.att))]); }

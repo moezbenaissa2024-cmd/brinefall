@@ -6,12 +6,12 @@ from PIL import Image
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','web','seamrip','assets')
 Z=sys.argv[1];SPP=int(os.environ.get('SPP','64'));rnd=random.Random(3)
 bpy.ops.wm.read_factory_settings(use_empty=True);S=bpy.context.scene
-MATS={'floor':(.33,.34,.33),'conc':(.27,.27,.26),'wall':(.55,.52,.45),'wains':(.09,.12,.16),'ceil':(.5,.5,.47),'brick':(.5,.52,.5),'metal':(.3,.31,.32),'dark':(.035,.035,.04),'wood':(.25,.13,.06),'felt':(.02,.14,.05),'snow':(.8,.86,.9),'beige':(.5,.46,.37),'red':(.35,.04,.04),'green':(.05,.2,.1),'card':(.33,.21,.11),'cloth':(.2,.18,.22),'yarn':(.4,.03,.04),'eWhite':(.85,.94,1),'eWarm':(1,.72,.4),'eRed':(1,.1,.05),'eGreen':(.2,1,.45),'eBlue':(.3,.55,1)}
+MATS={'floor':(.33,.34,.33),'conc':(.27,.27,.26),'wall':(.55,.52,.45),'wains':(.09,.12,.16),'ceil':(.5,.5,.47),'brick':(.5,.52,.5),'metal':(.3,.31,.32),'dark':(.035,.035,.04),'wood':(.25,.13,.06),'felt':(.02,.14,.05),'snow':(.8,.86,.9),'beige':(.5,.46,.37),'red':(.35,.04,.04),'green':(.05,.2,.1),'card':(.33,.21,.11),'cloth':(.2,.18,.22),'yarn':(.4,.03,.04),'eWhite':(.85,.94,1),'eWarm':(1,.72,.4),'eRed':(1,.1,.05),'eGreen':(.2,1,.45),'eBlue':(.3,.55,1),'dirt':(.16,.12,.1),'bark':(.17,.14,.13)}
 MN=list(MATS)
 M={}
 for n,c in MATS.items():
     m=bpy.data.materials.new(n);m.use_nodes=True;b=m.node_tree.nodes['Principled BSDF'];b.inputs['Base Color'].default_value=(*c,1);b.inputs['Roughness'].default_value=.8
-    if n[0]=='e' and n[1].isupper():b.inputs['Emission Color'].default_value=(*c,1);b.inputs['Emission Strength'].default_value=1.2
+    if n[0]=='e' and n[1:2].isupper():b.inputs['Emission Color'].default_value=(*c,1);b.inputs['Emission Strength'].default_value=1.2
     M[n]=m
 parts=[];lamps=[];marks={}
 def add(V,F,mat,T=None):
@@ -72,7 +72,7 @@ def blob(c,r,mat,sq=(1,1,1),nz=.25,sub=2):
     bm.verts.index_update();add(V,[tuple(v.index for v in f.verts) for f in bm.faces],mat);bm.free()
 Tr=lambda x,y,z,a=0:Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(a),4,'Z')
 Rx=lambda a:Matrix.Rotation(math.radians(a),4,'X');Ry=lambda a:Matrix.Rotation(math.radians(a),4,'Y')
-GAIN={'lobby':1.9,'den':1.7,'mill':1.6,'table':1.3}[Z]
+GAIN={'lobby':1.9,'den':1.7,'mill':1.6,'table':1.3,'forest':1.}[Z]
 COOL=(.84,.93,1.);WARM=(1.,.7,.38);RED=(1.,.1,.05);GREEN=(.25,1.,.5);MOON=(.42,.6,1.)
 def lamp(p,c,e,r=.2):
     e*=GAIN;l=bpy.data.lights.new('l','POINT');l.color=c;l.energy=e;l.shadow_soft_size=r;o=bpy.data.objects.new('l',l);o.location=p;S.collection.objects.link(o)
@@ -147,6 +147,25 @@ def duct(pts,s=.55,z=0,mat='metal'):
         for i in range(1,n+1):
             t=i/(n+1);p=(a+(d-a)*t,b+(e-b)*t,c+(f-c)*t);q=[s+.06,s+.06,s*.7+.06];q[0 if abs(a-d)>.1 else 1 if abs(b-e)>.1 else 2]=.05;rbox(q,mat,Tr(*p),.008,1)
 def pipe(pts,r=.07,mat='metal'):tube(bend(pts,.25,4),r,mat,8)
+def ribbed(a,b,h=.5,d=.34,mat='metal',step=.13,dep=.05):
+    """a long square duct with pressed ribs down its sides, hung level between two points"""
+    a=Vector(a);b=Vector(b);L=(b-a).length;t=(b-a)/L;n=Vector((-t.y,t.x,0));k=max(2,int(L/step));V=[];F=[]
+    for i in range(k+1):
+        p=a+t*(L*i/k);w=d/2-(dep if i//2%2 else 0)
+        V+=[(p+n*w+Vector((0,0,h/2)))[:],(p-n*w+Vector((0,0,h/2)))[:],(p-n*w-Vector((0,0,h/2)))[:],(p+n*w-Vector((0,0,h/2)))[:]]
+        if i:o=i*4;F+=[(o-4+j,o-4+(j+1)%4,o+(j+1)%4,o+j) for j in range(4)]
+    F+=[(3,2,1,0),(k*4,k*4+1,k*4+2,k*4+3)];add(V,F,mat)
+    for z in(-1,1):p=(a+b)/2;sz=[abs(b.x-a.x)+d+.05,abs(b.y-a.y)+d+.05,.05];sz[0 if abs(t.x)>.5 else 1]=L;rbox(sz,'dark',Tr(p.x,p.y,p.z+z*h/2),.008,1)
+def bundle(a,b,rs,off,up=.0):
+    """big round pipes side by side, with flanges, and brackets that carry them all"""
+    a=Vector(a);b=Vector(b);L=(b-a).length;t=(b-a)/L;n=Vector((-t.y,t.x,0));m=max(1,round(L/3.2))
+    for r,(q,z,mat) in zip(rs,off):
+        p0=a+n*q+Vector((0,0,z));p1=b+n*q+Vector((0,0,z));tube([p0[:],p1[:]],r,mat,14)
+        for i in range(1,m*2):c=p0.lerp(p1,(i+.12)/(m*2));tube([(c-t*.03)[:],(c+t*.03)[:]],r*1.22,'dark' if mat!='red' else 'red',14)
+    q0=min(o[0]-r for r,o in zip(rs,off))-.06;q1=max(o[0]+r for r,o in zip(rs,off))+.06;zb=min(o[1]-r for r,o in zip(rs,off))
+    for i in range(m+1):
+        c=a.lerp(b,min(.985,max(.015,i/m)))+Vector((0,0,zb-.03));tube([(c+n*q0)[:],(c+n*q1)[:]],.03,'metal',6)
+        for q in(q0,q1):tube([(c+n*q)[:],(c+n*q+Vector((0,0,up-zb+.03)))[:]],.014,'metal',5)
 def drift(x,y,r,h=.16,z=0):
     bm=bmesh.new();bmesh.ops.create_icosphere(bm,subdivisions=3,radius=1);from mathutils import noise;o=rnd.random()*50;V=[]
     for v in bm.verts:p=v.co*(1+.3*noise.noise(v.co*1.7+Vector((o,0,0))));V.append((x+p.x*r,y+p.y*r*.8,z-.03+max(-.02,p.z)*h))
@@ -178,8 +197,15 @@ def lift(x,y,name):
     marks.setdefault('gates',[]).append([round(x,3),round(-(y+.35),3),name])
 sp=lambda x,y,z=.2:[x,z,-y]
 if Z=='lobby':
-    rm(-12,-9,12,11,7,'conc','wains','ceil');[rm(x-1.5,10.9,x+1.5,12.6,2.6,'conc',None,'conc','conc',z0=3.4) for x in(-4.6,4.6)];rm(-4,-2.5,4,6.5,3,'conc',None,'dark','conc',z0=6.8);rm(-8,-17,2.4,-9.4,3.2)
-    door(.9,-9.6,.9,-8.8,'y',1.9,2.4);rm(-6.4,-9.6,-1.4,-8.8,1.75,'metal',None,'metal','metal',z0=.95)
+    rm(-12,-9,12,11,7,'conc','wains','ceil');[rm(x-1.5,10.9,x+1.5,12.6,2.6,'conc',None,'conc','conc',z0=3.4) for x in(-4.6,4.6)];rm(-4,-2.5,4,6.5,3,'conc',None,'dark','conc',z0=6.8);rm(-8.5,-20,8.5,-9.4,3.5,'wall',None)
+    door(0,-9.6,0,-8.8,'y',3.,2.7)
+    for x in(-4.95,4.95): # two open windows, no glass: climb straight through
+        rm(x-2.5,-9.6,x+2.5,-8.8,2.35,'wall',None,'wall','wall',z0=.7)
+        for y in(-9.42,-8.98):
+            for q in(-1,1):rbox((.12,.09,2.59),'metal',Tr(x+q*2.55,y,1.875),.012,1)
+            for z in(.645,3.105):rbox((5.22,.09,.12),'metal',Tr(x,y,z),.012,1)
+    for x0,x1,y in((-8.5,-1.62,-9.42),(1.62,8.5,-9.42),(-8.5,8.5,-19.98)):rbox((x1-x0,.05,.13),'dark',Tr((x0+x1)/2,y,.065),.008,1);rbox((x1-x0,.05,.07),'metal',Tr((x0+x1)/2,y,3.46),.008,1)
+    for x in(-8.48,8.48):rbox((.05,10.6,.13),'dark',Tr(x,-14.7,.065),.008,1);rbox((.05,10.6,.07),'metal',Tr(x,-14.7,3.46),.008,1)
     rack(-8.6,10.45,0);rack(8.6,10.45,0);locker(-3.6,10.6,0,5);crate(4.2,10.1,0,1.,6);crate(4.4,10.2,1.,.75,-14);crate(5.4,10.2,0,.8,12);barrel(2.9,10.3);barrel(2.2,10.4,'green');pipe([(-11.8,10.8,6.75),(11.8,10.8,6.75)],.07,'red')
     for x in(-7.4,7.4):
         for y in(-5,1,7):pillar(x,y,7)
@@ -196,18 +222,32 @@ if Z=='lobby':
     box(-10.4,-4.4,0,(1.4,1.2,.9),6);box(-10.5,-5.6,0,(1.,.9,.6),-8);box(-10.3,-4.2,.9,(1.,.9,.8),15);box(-10.7,-4.4,1.7,(.8,.8,.7),-9)
     # deck between the balconies' far ends
     duct([(-8.3,10,6.65),(8.3,10,6.65)],.6);duct([(8.3,10,6.65),(8.3,-8.4,6.65)],.6);duct([(-8.3,-8.4,6.65),(-8.3,10,6.65)],.6);pipe([(-11.8,-8.7,.0),(-11.8,-8.7,6.5),(11.8,-8.7,6.5)],.08);pipe([(-11.7,-8.4,.0),(-11.7,-8.4,6.2),(5,-8.4,6.2),(5,-8.4,7)],.05,'red')
-    for x,y,c,e in((-6.15,8.6,COOL,85),(-2.05,8.6,RED,75),(2.05,8.6,COOL,75),(6.15,8.6,COOL,85),(-3.4,-6.4,COOL,110),(3.4,-6.4,COOL,110)):tl(x,y,6.96,c,e*1.5)
+    for x,y,c,e in((-6.15,8.6,COOL,85),(-2.05,8.6,RED,75),(2.05,8.6,COOL,75),(6.15,8.6,COOL,85),(-3.4,-6.4,RED,100),(3.4,-6.4,GREEN,100)):tl(x,y,6.96,c,e*1.5)
     for x,y,c,on in((-10.6,-3,GREEN,1),(-10.6,3,COOL,1),(10.6,-1,RED,1),(10.6,5,COOL,1)):tl(x,y,3.17,c,34,90);tl(x,y,6.96,c,42,90)
     tl(-10.6,7.6,3.17,GREEN,34,90);tl(10.6,7.8,3.17,RED,34,90)
     lamp((0,2,9.4),MOON,520,1.6);lamp((9.6,-6.2,3.),WARM,44)
     for i in range(24):a=rnd.random()*6.28;d=rnd.uniform(0,1)**.5*5.4;drift(d*math.cos(a),2+d*math.sin(a),rnd.uniform(.6,1.7),rnd.uniform(.05,.2))
     drift(0,2,3.1,.34);[drift(rnd.uniform(-10,10),rnd.choice([-8.4,10.4]),rnd.uniform(.4,1.),.16) for _ in range(9)]
-    crate(5.9,-8.1,0,1.,4);crate(5.8,-8.0,1.,.8,20);crate(4.5,-8.3,0,.8,-9);barrel(-9,-8.2);barrel(-8.3,-8.4,'green');spool(-6.7,-8,0,.42,.8);spool(-5.6,-8.2,0,.3,.6,'green',20);rack(-3.4,-8.45,0)
+    barrel(-9,-8.2);barrel(-8.3,-8.4,'green');spool(-10.9,-8.1,0,.42,.8);spool(-10.,-8.35,0,.3,.6)
     # the office you wake up in
-    desk(-7.45,-13.2,90,2.1,False);chair(-6.2,-12.9,-60);tl(-4.8,-13,3.16,COOL,62);tl(-.4,-13,3.16,COOL,30);tl(-.4,-15.8,3.16,COOL,20,on=False)
-    locker(-4.4,-16.7,180,5);desk(.6,-16.4,180,1.6);crt(.4,-16.4,.765,180);chair(.5,-15.4,160);rack(1.95,-13.2,90,2.2,2.3);box(-7.4,-16.2,0,(.7,.8,.6),4);box(-7.4,-16.2,.6,(.6,.6,.45),-12);box(-7.3,-15.4,0,(.5,.5,.4),20)
-    pipe([(-7.9,-9.6,3.),(2.3,-9.6,3.)],.05);lamp((-7.3,-12.05,1.3),WARM,9,.06)
-    marks.update(spawn=[sp(-3.2,-13.6)],pc=[-7.36,.765,13.2],lampAt=[-7.45,.765,12.35],window=[-3.9,1.825,9.2,5.,1.75],tree=[0,.25,-2],mirror=[8.6,1.45,8.93],gift=[5.9,0,3.9],hole=[0,7.5,-2,4,4.5],mon=[],wreaths=[[-3.9,2.98,9.36,0]],stockings=[[-6.9,2.35,16.93]]);LS=(2048,2048)
+    T=Tr(-8.02,-13.2,0,90);rbox((2.3,.82,.05),'wall',T@Matrix.Translation((0,0,.74)),.012,2);rbox((2.24,.76,.05),'metal',T@Matrix.Translation((0,0,.695)),.008,1)
+    rbox((.5,.74,.67),'metal',T@Matrix.Translation((-.87,0,.335)),.012,1);rbox((.05,.74,.67),'metal',T@Matrix.Translation((1.09,0,.335)),.01,1);rbox((1.7,.03,.4),'metal',T@Matrix.Translation((.23,.34,.47)),.006,1)
+    for k in range(3):rbox((.45,.02,.195),'metal',T@Matrix.Translation((-.87,-.375,.12+k*.215)),.01,1);rbox((.16,.022,.02),'dark',T@Matrix.Translation((-.87,-.392,.17+k*.215)),.004,1)
+    # the black office chair, turned away from the desk
+    T=Tr(-6.75,-12.75,0,-118);rbox((.52,.5,.09),'dark',T@Matrix.Translation((0,0,.5)),.04,3);rbox((.46,.07,.62),'dark',T@Matrix.Translation((0,.29,.98))@Rx(-7),.03,3);rbox((.09,.03,.42),'dark',T@Matrix.Translation((0,.29,.66)),.01,1);rbox((.09,.2,.03),'dark',T@Matrix.Translation((0,.2,.45)),.01,1);lathe([(.034,.12),(.034,.3),(.022,.3),(.022,.46)],'dark',T,12)
+    for q in(-1,1):rbox((.05,.27,.035),'dark',T@Matrix.Translation((q*.3,.02,.72)),.014,2);rbox((.03,.05,.24),'dark',T@Matrix.Translation((q*.3,.1,.6)),.008,1);rbox((.08,.05,.03),'dark',T@Matrix.Translation((q*.27,.1,.49)),.008,1)
+    for k in range(5):t=k*1.2566+.3;c,s_=math.cos(t),math.sin(t);tube([(T@Vector((0,0,.14)))[:],(T@Vector((.32*c,.32*s_,.085)))[:]],[.034,.022],'dark',7);tube([(T@Vector((.32*c-.022*s_,.32*s_+.022*c,.034)))[:],(T@Vector((.32*c+.022*s_,.32*s_-.022*c,.034)))[:]],.034,'dark',10)
+    lamp((-7.87,-12.05,1.3),WARM,9,.06)
+    for x in(-5,0,5):
+        for y in(-12.4,-17.):tl(x,y,3.46,COOL,64,90)
+    # big pipes and ribbed ducts: under the balconies, along the ceiling, and over the way in
+    for s in(-1,1):
+        y0=-6 if s<0 else -3.8;ribbed((s*9.42,y0,2.86),(s*9.42,8.6,2.86),.5,.3);bundle((s*8.72,-8.6,6.2),(s*8.72,8.5,6.2),(.17,.11,.11),((0,0,'metal'),(.34,.05,'dark'),(-.33,.05,'metal')),.8)
+        bundle((s*10.02,y0,3.),(s*10.02,8.6,3.),(.1,.07),((-.12,0,'metal'),(.12,.02,'dark')),.18)
+        ribbed((s*5.2,-6.9,6.6),(s*5.2,8.4,6.6),.5,.4)
+    ribbed((-8.2,-8.1,6.3),(8.2,-8.1,6.3),.55,.4);bundle((-8.3,-7.35,6.4),(8.3,-7.35,6.4),(.15,.1),((0,0,'metal'),(.32,.03,'red')),.6)
+    ribbed((-9.,8.62,2.9),(-5.8,8.62,2.9),.42,.26);ribbed((-3.4,8.62,2.9),(3.4,8.62,2.9),.42,.26);ribbed((5.8,8.62,2.9),(9.,8.62,2.9),.42,.26)
+    marks.update(spawn=[sp(0,-16.4)],pc=[-7.93,.765,13.2],lampAt=[-8.02,.765,12.35],tree=[0,.25,-2],mirror=[8.6,1.45,8.93],gift=[5.9,0,3.9],hole=[0,7.5,-2,4,4.5],mon=[],wreaths=[],stockings=[]);LS=(2048,2048)
 if Z=='den': # what is past the two openings: halls and rooms that go on and on, with the big tree somewhere in the middle. The game hangs it at (0, 3.4, -34)
     C=8.;gx=lambda i:i*C;gy=lambda j:-15+C*j;TR=(-19.,-2.2,19.,28.2);plan=[]   # plan = (x0,y0,x1,y1,h,wall,wains,ceil,floor,wh), later ones win the colours
     cell=lambda i,j:abs(i)<=5 and 0<=j<=8 and not(abs(i)<=2 and 2<=j<=5) and (i,j)!=(0,0)
@@ -298,18 +338,6 @@ if Z=='den': # what is past the two openings: halls and rooms that go on and on,
         x,y=gx(i),gy(j)
         if (i,j)in((-1,0),(1,0)):x=i*5.6;tl(x,-16,5.56,COOL,105);tl(x+i*2.6,-13,5.56,GREEN if i<0 else RED,58);continue
         c=rnd.choice([COOL,COOL,COOL,WARM,RED,GREEN]);on=rnd.random()<.8;e={'hall':240,'room':92,'pass':64}[k];dx,dy=(0,0) if k!='hall' else (rnd.uniform(-1.6,1.6),rnd.uniform(-1.6,1.6));tl(x+dx+(1.3 if k=='hall' else 0),y+dy,h-.04,c,e,rnd.choice([0,90]),on=on)
-    # barrels, wherever somebody happened to leave them
-    BC=['red','green','red','metal','beige','wains']
-    free_=lambda x,y,r:all((lambda q:q and q[4]>=2.6)(next((G[a][b] for a in range(nx) if xs[a]<=X<xs[a+1] for b in range(ny) if ys[b]<=Y<ys[b+1]),None)) for X,Y in((x-r,y-r),(x+r,y-r),(x-r,y+r),(x+r,y+r)))
-    def lying(x,y,a,m):
-        T=Matrix.Translation((x,y,.31))@Matrix.Rotation(math.radians(a),4,'Z')@Matrix.Rotation(math.pi/2,4,'X')@Matrix.Translation((0,0,-.45));rlathe([(0,0),(.29,0),(.29,.28),(.31,.3),(.29,.33),(.29,.58),(.31,.6),(.29,.63),(.29,.9),(0,.88)],m,T,18,.012)
-    for (i,j),(k,h) in sorted(kind.items()):
-        if (i,j) in((-1,0),(1,0)):continue
-        for _ in range(rnd.choice([0,1,1,2]) if k!='pass' else rnd.choice([0,0,1])):
-            for _t in range(30):
-                a=rnd.uniform(0,6.28);d=rnd.uniform(1.6,3.3);x,y=gx(i)+d*math.cos(a),gy(j)+d*math.sin(a)
-                if free_(x,y,.5) and max(abs(x-gx(i)),abs(y-gy(j)))>1.5:
-                    n=rnd.choice([1,1,2,3]);barrel(x,y,rnd.choice(BC));[(barrel if rnd.random()<.6 else lambda p,q,m:lying(p,q,rnd.uniform(0,180),m))(x+q[0],y+q[1],rnd.choice(BC)) for q in((.68,.1),(.2,.7))[:n-1] if free_(x+q[0],y+q[1],.45)];break
     for (i,j) in big:h=kind[i,j][1];duct([(gx(i)-3.2,gy(j)+4,h-.45),(gx(i)+C+3.2,gy(j)+4,h-.45)],.5);pipe([(gx(i)-3.3,gy(j)-3.3,0),(gx(i)-3.3,gy(j)-3.3,h-.3),(gx(i)+C+3.3,gy(j)-3.3,h-.3)],.07,'red')
     # the tree's room: tall, cold, and empty
     for x in(-18.75,18.75):
@@ -371,6 +399,59 @@ if Z=='mill':
     for x in(-27,-21):tube([(x,-26.9,2.9),(x,-17.1,2.9)],.04,'metal',6)
     rbox((2.2,1.,.9),'metal',Tr(-24,-25.6,.45),.03,1);tl(-24,-19.6,3.36,GREEN,46);tl(-24,-24.6,3.36,COOL,40);barrel(-28.4,-26.4);crate(-20,-26.2,0,1.)
     marks.update(spawn=[sp(0,-4.4),sp(24.6,1.6),sp(-24.6,1.6),sp(0,22),sp(0,-22),sp(-13,.5),sp(12.6,-.5),sp(-24,20),sp(24,-22),sp(20.6,24)],mon=[sp(0,26.6,0),sp(-24,-22,0),sp(23,19,0),sp(0,-26.6,0)],hang=[[x,3.65,-y] for x,y in((-9.4,-24.6),(-6.1,-20.2),(-2.2,-24.6),(1.8,-20.2),(3.2,-24.6),(6.4,-20.2),(9.3,-24.6))]+[[x,2.86,-y] for x,y in((-27,-19),(-27,-22.6),(-21,-20.6),(-21,-24))],hole=[0,7.5,0,3,3],vents=[[8.4,5.5,14,17],[-14,-6.6,-8.4,-5.4],[-14,-19,-12.8,-5.4],[-14,-19.1,-10.4,-17.9],[10.4,-18.6,16.6,-17.4],[15.4,-18.6,16.6,-4.4],[15.4,-5.6,18.6,-4.4],[-15.6,17.4,-10.4,18.6],[-15.6,5.4,-14.4,18.6],[-18.6,5.4,-14.4,6.6],[8.4,5.4,14,6.6]]);LS=(2048,2048)
+if Z=='forest': # Be The Monster only: dead trees under a red moon
+    from mathutils import noise as NZ
+    nz=lambda x,y,f,o=0:NZ.noise(Vector((x*f+o,y*f-o,o*.7)));ss=lambda a,b,v:(lambda t:t*t*(3-2*t))(min(1,max(0,(v-a)/(b-a))))
+    EDGE=lambda x,y:30.5+1.8*nz(x/8,y/8,1.,7)
+    def ground(x,y):d=math.hypot(x,y);e=EDGE(x,y);return .09*nz(x,y,.22,3)+.03*nz(x,y,.9,5)+ss(e,e+4.5,d)*(6.5+2.6*nz(x,y,.16,9)+1.1*nz(x,y,.6,2))
+    G=.75;N=52;gv=[];gf=[]
+    for j in range(-N,N+1):
+        for i in range(-N,N+1):
+            x=i*G+(.18*nz(i*3.1,j*2.7,1,1) if abs(i)<N else 0);y=j*G+(.18*nz(i*2.3,j*3.3,1,4) if abs(j)<N else 0);gv.append((x,y,ground(x,y)))
+    W=2*N+1;gf=[(j*W+i,j*W+i+1,j*W+W+i+1,j*W+W+i) for j in range(W-1) for i in range(W-1) if math.hypot((i-N+.5)*G,(j-N+.5)*G)<38.5]
+    put=[]
+    def free(x,y,r):return all(math.hypot(x-a,y-b)>r+q for a,b,q in put)
+    def limb(p,d,L,r,seg,n=4,up=.25,wob=.5):
+        """one crooked branch; returns its points"""
+        P=[Vector(p)];d=Vector(d).normalized()
+        for k in range(n):d=(d+Vector((rnd.uniform(-wob,wob),rnd.uniform(-wob,wob),rnd.uniform(-wob,wob)*.6+up))*.42).normalized();P.append(P[-1]+d*L/n)
+        tube([q[:] for q in P],[max(.006,r*(1-.88*(k/n)**.9)) for k in range(n+1)],'bark',seg);return P
+    def dead(x,y,h,r):
+        z=ground(x,y);a0=rnd.random()*6.28;lx,ly=rnd.uniform(-.09,.09),rnd.uniform(-.09,.09);n=7;P=[];R=[]
+        for k in range(n+1):t=k/n;P.append((x+lx*h*t*t+.16*r*4*math.sin(t*5+a0)*t,y+ly*h*t*t+.16*r*4*math.cos(t*4.2+a0)*t,z-.25+t*(h+.25)));R.append(r*((1.55 if k==0 else 1.12 if k==1 else 1)-.86*t**1.15))
+        tube(P,R,'bark',10)
+        for q in range(rnd.randint(4,6)):a=a0+q*1.2+rnd.uniform(-.3,.3);c,s_=math.cos(a),math.sin(a);L=r*rnd.uniform(3,5);tube([(x+c*r*.4,y+s_*r*.4,z+r*1.5),(x+c*r*1.5,y+s_*r*1.5,z+r*.42),(x+c*L,y+s_*L,ground(x+c*L,y+s_*L)-.06)],[r*.5,r*.36,r*.1],'bark',6)
+        for q in range(rnd.randint(6,9)):
+            t=rnd.uniform(.3,.94);k=min(n-1,int(t*n));f=t*n-k;p=Vector(P[k]).lerp(Vector(P[k+1]),f);rr=R[k]*(1-f)+R[k+1]*f;a=a0+q*2.4+rnd.uniform(-.5,.5);L=h*(1-t*.6)*rnd.uniform(.22,.42);B=limb(p,(math.cos(a),math.sin(a),rnd.uniform(.05,.7)),L,rr*.62,5)
+            for w in range(rnd.randint(1,3)):b=B[rnd.randint(1,3)];a2=a+rnd.uniform(-1.3,1.3);limb(b,(math.cos(a2),math.sin(a2),rnd.uniform(0,.9)),L*rnd.uniform(.3,.55),rr*.24,3,3,.2,.7)
+    def rock(x,y,q):
+        bm=bmesh.new();bmesh.ops.create_icosphere(bm,subdivisions=3 if q>.6 else 2,radius=1);o=rnd.random()*50;V=[];sx,sy,sz=q*rnd.uniform(.8,1.3),q*rnd.uniform(.8,1.3),q*rnd.uniform(.55,.95)
+        for v in bm.verts:p=v.co*(1+.42*NZ.noise(v.co*1.25+Vector((o,0,0)))+.12*NZ.noise(v.co*3.4+Vector((0,o,0))));V.append((x+p.x*sx,y+p.y*sy,ground(x,y)+q*.12+p.z*sz))
+        bm.verts.index_update();add(V,[tuple(v.index for v in f.verts) for f in bm.faces],'conc');bm.free()
+    def log(x,y,a,L,r,hollow):
+        z=ground(x,y);n=8;V=[];F=[];sg=14;c,s_=math.cos(a),math.sin(a);ri=r*.8 if hollow else .001;rows=[]
+        ring=[(k/n,r) for k in range(n+1)]+([(1-k/n,ri) for k in range(n+1)] if hollow else [])
+        for t,rad in ring:
+            for q in range(sg):b=q/sg*6.2832;w=rad*(1+.07*math.sin(b*3+t*5)+.04*math.sin(b*7));u=(t-.5)*L+(.12*math.sin(b*4) if t in(0,1) else 0);V.append((x+c*u-s_*w*math.cos(b),y+s_*u+c*w*math.cos(b),z+r*.82+w*math.sin(b)))
+        m=len(ring);F=[(i*sg+q,i*sg+(q+1)%sg,((i+1)%m)*sg+(q+1)%sg,((i+1)%m)*sg+q) for i in range(m if hollow else m-1) for q in range(sg)]
+        if not hollow:F+=[tuple(range(sg))[::-1],tuple(range((m-1)*sg,m*sg))]
+        add(V,F,'bark')
+        for q in range(3):u=rnd.uniform(-.35,.35)*L;limb((x+c*u,y+s_*u,z+r*1.6),(rnd.uniform(-1,1),rnd.uniform(-1,1),1),r*rnd.uniform(1.5,3),r*.2,5,3)
+    LOGS=[(-9,7,.5,5.5,.92,1),(12,-9,2.2,6,.95,1),(3,20,1.1,5,.9,1),(-19,-12,.1,6,.9,1),(18,12,2.7,5,.42,0),(-7,-20,.9,6,.46,0),(22,-2,1.4,5,.4,0),(-22,8,2.,6,.44,0)]
+    for q in LOGS:log(*q);put+=[(q[0]+math.cos(q[2])*k*q[3]/2.4,q[1]+math.sin(q[2])*k*q[3]/2.4,1.7) for k in(-1.25,-.6,0,.6,1.25)]
+    put.append((0,0,3.2));tries=0;T_=0
+    while tries<4000 and T_<84:
+        tries+=1;a=rnd.random()*6.28;d=30.2*rnd.random()**.52;x,y=d*math.cos(a),d*math.sin(a)
+        if free(x,y,1.15):T_+=1;big=rnd.random()<.24;dead(x,y,rnd.uniform(9,13) if big else rnd.uniform(6,9.5),rnd.uniform(.34,.5) if big else rnd.uniform(.16,.28));put.append((x,y,1.15))
+    for _ in range(300):
+        a=rnd.random()*6.28;d=30*rnd.random()**.5;x,y=d*math.cos(a),d*math.sin(a);q=rnd.uniform(.25,1.25)
+        if free(x,y,q+.7) and sum(1 for p in put if p[2]!=1.15 and p[2]<9)<74:rock(x,y,q);put.append((x,y,q+.5))
+    for k in range(26):a=k*.2417;d=33.4+rnd.uniform(-1,1.4);dead(d*math.cos(a),d*math.sin(a),rnd.uniform(8,12),rnd.uniform(.25,.4))
+    l=bpy.data.lights.new('moon','SUN');l.color=(1,.2,.13);l.energy=2.6;l.angle=.035;o=bpy.data.objects.new('moon',l);S.collection.objects.link(o);o.rotation_euler=Vector((-.62,.5,.6)).to_track_quat('Z','Y').to_euler()
+    for i in range(-4,5):
+        for j in range(-4,5):
+            if math.hypot(i,j)<4.3:lamps.append([i*8,7.,-j*8,210.,48.,36.])
+    marks.update(spawn=[sp(6*math.cos(k),6*math.sin(k)) for k in range(6)]+[sp(18*math.cos(k*.63),18*math.sin(k*.63)) for k in range(10)],mon=[sp(0,0,0)],vents=[]);LS=(2048,3072)
 if Z=='table':
     V=[(14*math.cos(k*.19635),14*math.sin(k*.19635),z) for z in(0,8) for k in range(32)];air.append((V,[(i,(i+1)%32,32+(i+1)%32,32+i) for i in range(32)]+[tuple(range(32))[::-1],tuple(range(32,64))],[MN.index('dark')]*32+[MN.index('conc'),MN.index('dark')]))
     R=2.35;rlathe([(0,.0),(1.05,0),(1.05,.08),(.42,.2),(.34,.6),(.9,.74),(R-.05,.76)],'wood',Tr(0,0,0),40,.05);rlathe([(R-.16,.8),(R-.13,.845),(R+.02,.86),(R+.1,.82),(R+.1,.74),(R-.05,.72)],'wood',Tr(0,0,0),72,.02);lathe([(0,.8),(R*.5,.8),(R-.14,.8)],'felt',Tr(0,0,0),72)
@@ -404,10 +485,10 @@ if Z=='den':air=[]
 for V,F,MI in air:
     o=mk(V,F,MI);bm=bmesh.new();bm.from_mesh(o.data);bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bm.to_mesh(o.data);bm.free();sh.append(o)
 if Z=='den':sh=[mk(*shell)]
-arch=sh[0]
+arch=sh[0] if sh else mk(gv,gf,[MN.index('dirt')]*len(gf),'arch')
 for o in sh[1:]:
     bpy.context.view_layer.objects.active=arch;m=arch.modifiers.new('b','BOOLEAN');m.operation='UNION';m.object=o;m.solver='EXACT';bpy.ops.object.modifier_apply(modifier='b');bpy.data.objects.remove(o)
-if Z!='den':arch.data.flip_normals()
+if Z not in('den','forest'):arch.data.flip_normals()
 cap={'lobby':12.6}.get(Z)
 if cap is not None: # the two maps meet here, so neither gets an end wall
     bm=bmesh.new();bm.from_mesh(arch.data);bmesh.ops.delete(bm,geom=[f for f in bm.faces if all(abs(v.co.y-cap)<.01 for v in f.verts)],context='FACES');bm.to_mesh(arch.data);bm.free()
@@ -415,7 +496,8 @@ V=[];F=[];MI=[]
 for v,f,m in parts:b=len(V);V+=v;F+=[tuple(i+b for i in q) for q in f];MI+=[MN.index(m)]*len(f)
 prop=mk(V,F,MI,'prop');bm=bmesh.new();bm.from_mesh(prop.data);bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bm.to_mesh(prop.data);bm.free()
 # recalc_face_normals flips open rings/lathes unpredictably only when open; emissive/kelp rendered double sided at runtime
-W=bpy.data.worlds.new('w');S.world=W;W.use_nodes=True;W.node_tree.nodes['Background'].inputs[0].default_value=(.02,.024,.03,1)
+WC=(.055,.013,.016,1) if Z=='forest' else (.02,.024,.03,1)
+W=bpy.data.worlds.new('w');S.world=W;W.use_nodes=True;W.node_tree.nodes['Background'].inputs[0].default_value=WC
 S.render.engine='CYCLES';S.cycles.samples=SPP;S.cycles.max_bounces=4;S.cycles.diffuse_bounces=3;S.cycles.use_adaptive_sampling=False;S.cycles.sample_clamp_indirect=4;S.render.threads_mode='FIXED';S.render.threads=int(os.environ.get('TH','4'))
 meta=dict(zone=Z,lamps=lamps,marks=marks,mats=MN,groups=[]);blob_=[]
 for o,size,tag in((arch,LS[0],'a'),(prop,LS[1],'p')):

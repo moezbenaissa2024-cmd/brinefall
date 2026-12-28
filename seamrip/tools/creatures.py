@@ -386,5 +386,80 @@ def gibs():
     m.ell((3.62,.03,.03),.026,'eyew','g6',.002);m.ell((3.62,.03,.0515),(.0125,.0125,.0052),'irisg','g6',.001);m.ell((3.62,.03,.0555),(.006,.006,.003),'pupg','g6',.0006);m.chain([(3.62,.03,.005),(3.6,.0,-.03),(3.56,-.02,-.05)],[.007,.005,.003],'meat','g6',.004)
     return m,dict(voxel=.004,tris=6500,tex=1024,tau=.001,ao=.5)
 
+def violet_mats(m):
+    metals(m); m.mat('vfur', '#3f2470', '#8f63d6', 7, .0014, 105, 95, .95); m.mat('pale', '#8f86ab', '#d9d0f0', 7, .0009, 90, 80, .92); m.mat('chrome', '#5a5a6c', '#d6d6ea', 5, .0008, 26, 10, .22); m.mat('gap', '#07060c', '#17141f', 4, .001, 30, 9, .4); m.mat('glint', '#e8e0ff', '#ffffff', 0, 0, 1, 5, .1, emis=1); m.mat('joint', '#4a3530', '#8a6a5c', 4, .002, 30, 9, .4)
+
+def violet():
+    """The bundle's monster: a purple ape's head and bust on a post, arms of coiled wire, long jointed steel claws. No legs."""
+    m = Model('violet'); violet_mats(m); K = 1.62; Y0 = 1.70; H = lambda x, y, z: (x * K, Y0 + (y - .475) * K, z * K)
+    def paint(p, n, col, nm, ro, occ):
+        q = np.stack([p[:, 0] / K, (p[:, 1] - Y0) / K + .475, p[:, 2] / K], 1); W = np.where((q[:, 1] > .47) & (q[:, 2] > -.02) & ((q[:, 1] > .575) | (q[:, 2] < -1)))[0]; c, a, o = col[W], nm[W], ro[W]; ape_paint(q[W], n[W], c, a, o, occ[W]); w = q[W]
+        k = np.clip((c[:, 0] - col[W][:, 0]) * 6, 0, 1)[:, None]; c[:, :3] = c[:, :3] * (1 - k) + c[:, :3] * np.array([.62, .55, .95]) * k; ax = abs(w[:, 0])
+        ln = np.zeros(len(w))
+        for d in (.0, .013, .026): ln = np.maximum(ln, np.clip(1 - abs(w[:, 1] - (.597 - d) - .12 * (ax - .07)) / .0022, 0, 1) * (ax > .05) * (ax < .1) * (w[:, 2] > .03) * (w[:, 0] < 0))
+        c[:, :3] *= (1 - .85 * ln)[:, None]; col[W], nm[W], ro[W] = c, a, o
+    m.paint = paint; B = m.bone; B('root', (0, 1.2, 0)); B('chest', (0, 1.32, 0), 'root'); B('head', (0, 1.68, 0), 'chest'); B('jaw', H(0, .53, .0), 'head')
+    B('uarmL', (.33, 1.55, 0), 'chest', True); B('larmL', (.5, 1.06, -.02), 'uarmL', True); B('handL', (.6, .5, .03), 'larmL', True)
+    # the post it stops at
+    m.cap((0, .98, 0), (0, 1.24, 0), .026, .026, 'chrome', 'root', .003); m.cap((0, 1.09, 0), (0, 1.15, 0), .052, .052, 'joint', 'root', .004); m.tor((0, 1.02, 0), .024, .012, 'chrome', 'root', .002)
+    # bust: thick shell of purple fur, pale plate, torn along the bottom
+    for y, w, r in ((1.55, .15, .125), (1.42, .165, .155), (1.27, .15, .15), (1.17, .14, .14)): m.cap((-w, y, 0), (w, y, 0), r, r, 'vfur', 'chest', .05)
+    for y, w, r in ((1.53, .125, .088), (1.42, .135, .098), (1.3, .13, .098), (1.18, .125, .095)): m.cap((-w, y, .078), (w, y, .078), r, r, 'pale', 'chest', .03)
+    m.ell((0, 1.05, 0), (.6, .135, .6), 'gap', 'chest', .006, cut=True) # cut off flat, a little ragged
+    for i in range(12): a = i * .5236; m.ell((.25 * math.sin(a), 1.185, .15 * math.cos(a)), (.03, .022 + .016 * (i % 3), .03), 'gap', 'chest', .006, cut=True)
+    m.cap((-.12, 1.205, 0), (.12, 1.205, 0), .03, .03, 'chrome', 'chest', .004)
+    for a in range(5): x = -.17 + a * .085; m.chain([(x, 1.66 - abs(x) * .3, .1), (x * 1.02, 1.655 - abs(x) * .3, .13)], [.007, .007], 'gap', 'chest', .002)
+    # shoulders, then the wire coils
+    m.ell((.33, 1.555, 0), (.075, .085, .085), 'vfur', 'chest', .012, mir=True); m.cap((.27, 1.55, 0), (.4, 1.53, 0), .036, .036, 'chrome', 'uarmL', .004, True)
+    m.chain([(.35, 1.53, 0), (.5, 1.06, -.02)], [.02, .019], 'chrome', 'uarmL', .004, True)
+    for k in range(7): t = (k + .6) / 7; w = .078 - .014 * t; m.tor((.35 + .15 * t, 1.53 - .47 * t, -.02 * t), w, .0085, 'chrome', 'uarmL', .002, rot=(0, 0, -18 + 13 * (k % 2 * 2 - 1)), mir=True)
+    for s in (-1, 1): m.chain([(.35 + .07 * s, 1.5, .0), (.425 + .072 * s, 1.3, -.01), (.5 + .05 * s, 1.1, -.02)], [.0065] * 3, 'chrome', 'uarmL', .002, True)
+    m.ell((.5, 1.06, -.02), (.05, .05, .05), 'joint', 'larmL', .004, mir=True); m.cap((.45, 1.06, -.02), (.55, 1.06, -.02), .034, .034, 'chrome', 'larmL', .003, True)
+    # forearm: bare rods, then a heavy sleeve of fur with a torn mouth
+    for d in (-.026, .026): m.cap((.5 + d, 1.06, -.02), (.595 + d * .7, .52, .028), .0125, .0125, 'chrome', 'larmL', .003, True)
+    m.chain([(.527, .93, -.01), (.55, .81, .0), (.575, .66, .015), (.587, .585, .022)], [.088, .092, .08, .066], 'vfur', 'larmL', .02, True)
+    m.ell((.515, 1.0, -.014), (.07, .075, .066), 'gap', 'larmL', .006, rot=(0, 0, 14), mir=True, cut=True); m.ell((.575, 1.0, .02), (.04, .1, .06), 'gap', 'larmL', .006, mir=True, cut=True)
+    m.ell((.6, .505, .03), (.04, .04, .04), 'joint', 'handL', .004, mir=True)
+    # claws: a wrist block, two long ones in five joints each and a hooked thumb
+    m.ell((.603, .455, .034), (.045, .04, .034), 'chrome', 'handL', .008, mir=True)
+    for dx, sp in ((.022, 1.), (-.022, -1.)):
+        P = [(.603 + dx, .44, .036), (.603 + dx * 1.7, .35, .046), (.603 + dx * 1.5, .265, .04), (.603 + dx * 1.7, .18, .05), (.603 + dx * 1.35, .1, .046), (.603 + dx * .9, .02, .06)]
+        for i, (p, q) in enumerate(zip(P, P[1:])):
+            r = .0185 - i * .0022; m.cap(p, tuple(p[k] + (q[k] - p[k]) * .86 for k in range(3)), r, r * .8 if i < 4 else .002, 'chrome', 'handL', .002, True); m.ell(p, (r * 1.12,) * 3, 'joint', 'handL', .002, mir=True)
+    for q in ([(.566, .46, .03), (.528, .4, .045), (.522, .33, .062)], [(.64, .455, .03), (.676, .405, .042), (.68, .34, .056)]): m.chain(q, [.0135, .0115, .002], 'chrome', 'handL', .003, True); m.ell(q[1], (.0145,) * 3, 'joint', 'handL', .002, mir=True)
+    # neck
+    m.cap((0, 1.6, -.01), (0, 1.8, -.01), .05, .05, 'chrome', 'head', .003); [m.tor((0, 1.64 + i * .035, -.01), .058, .012, 'chrome', 'head', .002) for i in range(4)]
+    # head: the players' own head shape with the mouth torn out of it
+    def e(c, rr, mat, bone, k, **o): m.ell(H(*c), tuple(v * K for v in rr), mat, bone, k * K, **o)
+    e((0, .62, -.012), (.14, .138, .13), 'vfur', 'head', .03); e((0, .575, -.01), (.126, .075, .108), 'vfur', 'head', .05)
+    e((.153, .612, -.012), (.033, .05, .017), 'vfur', 'head', .012, rot=(0, 24, -5), mir=True); e((.159, .612, .008), (.018, .032, .009), 'pale', 'head', .006, rot=(0, 24, -5), mir=True, cut=True)
+    e((.046, .642, .074), (.066, .056, .046), 'vfur', 'head', .03, mir=True); e((0, .588, .062), (.098, .042, .076), 'pale', 'head', .03)
+    e((0, .545, .05), (.092, .036, .1), 'gap', 'head', .006, cut=True); e((0, .545, .03), (.085, .03, .07), 'gap', 'head', .004)
+    e((0, .505, .034), (.094, .03, .086), 'pale', 'jaw', .012); e((0, .53, .04), (.076, .022, .078), 'gap', 'jaw', .006, cut=True)
+    e((.05, .636, .1), (.0335, .0305, .035), 'gap', 'head', .004, mir=True, cut=True); e((.05, .636, .083), (.033, .03, .026), 'gap', 'head', .002, mir=True); e((.047, .639, .108), (.0062, .0062, .005), 'glint', 'head', .001, mir=True)
+    for i in range(11):
+        a = -1.25 + i * .25; x, z = math.sin(a) * .08, .036 + math.cos(a) * .084; L = .021 + .013 * (i in (2, 8)); w = .0092
+        m.cap(H(x, .572, z), H(x * .99, .572 - L, z + .001), w * K, .0052 * K if L < .03 else .001, 'chrome', 'head', .002); m.cap(H(x * .95, .513, z * .97), H(x * .96, .513 + .02 + .006 * (i % 2), z * .97), w * K * .95, .005 * K, 'chrome', 'jaw', .002)
+    m.blood = [(0, 1.78, .17, .1), (.6, .15, .04, .18), (-.6, .15, .04, .18)]
+    return m, dict(voxel=.0062, tris=15000, tex=2048, tau=.014, ao=1.)
+
+def varm():
+    """First-person right arm of the purple monster. Same bones as arm()."""
+    m = Model('varm'); violet_mats(m); B = m.bone; B('uarm', (0, 0, -.66)); B('larm', (0, 0, -.33), 'uarm'); B('hand', (0, 0, 0), 'larm')
+    B('f1a', (.024, .002, .055), 'hand'); B('f1b', (.031, 0, .112), 'f1a'); B('f2a', (-.026, .002, .053), 'hand'); B('f2b', (-.035, 0, .108), 'f2a'); B('ta', (.034, -.006, .014), 'hand'); B('tb', (.075, -.012, .05), 'ta')
+    m.cap((0, 0, -.74), (0, 0, -.36), .013, .013, 'chrome', 'uarm', .004)
+    for i in range(7): m.tor((0, 0, -.71 + i * .052), .046, .0055, 'chrome', 'uarm', .001, rot=(90 + 14 * (i % 2 * 2 - 1), 0, 0))
+    m.ell((0, 0, -.33), (.034, .034, .034), 'joint', 'larm', .003); m.cap((-.04, 0, -.33), (.04, 0, -.33), .022, .022, 'chrome', 'larm', .003)
+    for x in (-.017, .017): m.cap((x, 0, -.32), (x * .8, 0, -.01), .0085, .0085, 'chrome', 'larm', .002)
+    m.chain([(0, .002, -.25), (0, .004, -.17), (0, .002, -.07)], [.056, .058, .044], 'vfur', 'larm', .012)
+    m.ell((0, 0, -.3), (.044, .044, .05), 'gap', 'larm', .005, cut=True); m.ell((.03, .03, -.29), (.03, .03, .06), 'gap', 'larm', .005, cut=True)
+    m.ell((0, 0, -.012), (.029, .026, .026), 'joint', 'hand', .003); m.ell((0, 0, .03), (.04, .02, .036), 'chrome', 'hand', .008)
+    def f(n, P, w):
+        c = [n + 'a', n + 'b', n + 'b', n + 'b']
+        for i, (p, q) in enumerate(zip(P, P[1:])): r = w * (1 - .13 * i); m.cap(p, tuple(p[k] + (q[k] - p[k]) * .86 for k in range(3)), r, r * .8 if i < len(P) - 2 else .0009, 'chrome', c[min(i, 3)], .002); m.ell(p, (r * 1.13,) * 3, 'joint', c[min(i, 3)], .001)
+    f('f1', [(.024, .002, .058), (.031, .004, .112), (.036, 0, .162), (.038, -.012, .206), (.036, -.034, .245)], .0125); f('f2', [(-.026, .002, .056), (-.035, .004, .108), (-.04, 0, .158), (-.042, -.012, .202), (-.04, -.034, .24)], .0125); f('t', [(.036, -.006, .016), (.075, -.012, .05), (.094, -.02, .086), (.098, -.04, .118)], .0115)
+    m.blood = [(0, 0, .19, .08)]
+    return m, dict(voxel=.0024, tris=6000, tex=1024, tau=.004, ao=.3)
+
 if __name__ == '__main__':
     for n in sys.argv[1:]: m, o = globals()[n](); m.build(**o)
