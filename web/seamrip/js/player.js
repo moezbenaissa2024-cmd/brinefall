@@ -7,7 +7,7 @@ const t1 = V3(), t2 = V3(), t3 = V3(), UP = V3(0, 1, 0), qa = new THREE.Quaterni
 const HAND = .05, HEAD = .15, STAND = .8, REACH = 1.35, SLIP1 = .001, SLIP2 = .03, VLIMIT = .3, VMAX = 6.5, JUMP = 1.1, HIST = .1;
 export const APK = 1.25; // a player ape is this much bigger than the person playing it: longer arms, bigger hands, higher eyes
 export const EYE = 1.1;
-import { GRIP, close, place } from './grip.js';
+import { GRIP, HS, close, place } from './grip.js';
 const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI, 0));
 export class Player {
   constructor(scene, camera, renderer) {
@@ -120,7 +120,7 @@ export class Player {
         hq.copy(h.q).multiply(qc.setFromRotationMatrix(M.makeBasis(t1.set(0, 1, 0), t2.set(S, 0, 0), t3.set(0, 0, -1)))); if (S < 0) hq.copy(h.q).multiply(qc.setFromRotationMatrix(M.makeBasis(t1.set(0, -1, 0), t2.set(-1, 0, 0), t3.set(0, 0, -1))));
         const b = h.src?.gamepad?.buttons; trig = b?.[0]?.value || 0; grip = b?.[1]?.value || 0; thumb = b?.[3]?.touched || b?.[4]?.touched || b?.[5]?.touched ? 1 : grip; if (armed || holdG) { grip = 1; thumb = 1; }
       } else {
-        const p = this.ph + (R ? 0 : 1.3), b = this.bob || 0, st = Math.sin(p), up = Math.max(0, Math.cos(p)); let x = S * (.125 + .03 * b), y = -.27 + up * .12 * b + Math.sin(performance.now() / 900 + S) * .006, zz = -.47 + st * .17 * b, rx = .62 - st * .4 * b;
+        const p = this.ph + (R ? 0 : 1.3), b = this.bob || 0, st = Math.sin(p), up = Math.max(0, Math.cos(p)); let x = S * (.158 + .03 * b), y = -.27 + up * .12 * b, zz = -.47 + st * .17 * b, rx = .62 - st * .4 * b;
         if (this.climb > 0) { y = .02 + Math.sin(p * 1.4) * .2; zz = -.4; rx = 1.1; } if (!this.ground && !(this.climb > 0) && !this.seat) { y += .08; x *= 1.25; } if (this.seat && !(holdG)) { y = -.3; zz = -.55; x = S * .135; rx = .55; }
         if (armed || holdG) { x = .16; y = -.15; zz = -.44 + (this.recoil || 0) * .1; rx = (this.recoil || 0) * .5; } if (R) this.recoil = damp(this.recoil || 0, 0, 9, dt); if (this.punch > 0 && R) { const k = Math.sin(this.punch / .28 * 3.14); x -= .12 * k; y += .16 * k; zz -= .32 * k; rx = .1; grip = this.form === 'ape' ? 1 : -.5; }
         if (this.reachOut > 0) { this.reachOut -= dt * .5; x = S * .14; y = -.08; zz = -.62; rx = .3; grip = -.4; } const O = this.rip.o; if (!armed && !holdG && ((R && (O.L === 1 || (O.H === 1 && O.by === 'R'))) || (!R && (O.R === 1 || (O.H === 1 && O.by === 'L'))))) { x = S * .17; y = -.29; zz = -.56; rx = .75; grip = .35; } if (this.held) { x = S * .12; y = -.05; zz = -.55; rx = .3; grip = .6; }
@@ -128,11 +128,11 @@ export class Player {
         if (holdG) hq.copy(q).multiply(qc.setFromEuler(eu.set(h.rx * .6, 0, 0))).multiply(GRIP.TI);
       }
       // near a surface the hand lies down on it, so fingers never poke through
-      let near = h.touch ? 1 : 0; t3.set(0, 0, 1).applyQuaternion(hq); if (!near && !armed && !holdG && !this.mods.noclip) { const f = ray(z, h.p, t3, .27 * K); if (f) { near = clamp(1.25 - f.distance / (.27 * K), 0, 1); h.n.copy(f.face.normal); if (h.n.dot(t3) > 0) h.n.negate(); } }
+      let near = h.touch ? 1 : 0; t3.set(0, 0, 1).applyQuaternion(hq); if (!near && !armed && !holdG && !this.mods.noclip) { const f = ray(z, h.p, t3, .34 * K); if (f) { near = clamp(1.25 - f.distance / (.34 * K), 0, 1); h.n.copy(f.face.normal); if (h.n.dot(t3) > 0) h.n.negate(); } }
       h.flat = damp(h.flat, armed || holdG ? 0 : near, h.touch ? 30 : 16, dt);
       if (h.flat > .02) { const N = t1.copy(h.n), F = t2.copy(t3).addScaledVector(N, -t3.dot(N)); if (F.lengthSq() < .02) F.set(0, 1, 0).applyQuaternion(hq).negate().addScaledVector(N, N.dot(t2.set(0, 1, 0).applyQuaternion(hq))); F.normalize(); const X = V3().crossVectors(N, F).normalize(); hq.slerp(qc.setFromRotationMatrix(M.makeBasis(X, N, F)), h.flat); }
       // the rig is posed around the shoulder in world axes; the palm centre sits on the hand sphere
-      const palm = t2.set(0, -.004, .044).applyQuaternion(hq).multiplyScalar(A); const wrist = V3().copy(h.p).sub(palm).addScaledVector(h.n, h.flat * -.014 * K);
+      const palm = t2.set(0, -.004 * HS, .044 * HS).applyQuaternion(hq).multiplyScalar(A); const wrist = V3().copy(h.p).sub(palm).addScaledVector(h.n, h.flat * -.003 * K);
       const sh = V3().copy(this.head).addScaledVector(side, S * .17 * K).addScaledVector(fwd, -.03 * K); sh.y -= .19 * K; const d = V3().subVectors(wrist, sh), L = .655 * A; if (d.length() > L) sh.addScaledVector(d.clone().normalize(), d.length() - L); 
       rig.root.scale.setScalar(A); rig.root.position.copy(sh); rig.root.updateMatrixWorld(true); const tgt = V3().subVectors(wrist, sh).divideScalar(A); rig.b.uarm.position.set(0, 0, 0);
       const pole = V3().copy(side).multiplyScalar(S * .55).addScaledVector(fwd, -.55); pole.y -= .8; const q2 = rig.ik('uarm', 'larm', 'hand', tgt, pole); rig.b.hand.quaternion.copy(q2).invert().multiply(hq);
@@ -142,7 +142,7 @@ export class Player {
       rig.untwist('', 'z');
       const rest = h.touch ? -.06 : .13, C = h.curl; [[trig, rest], [grip, rest + .06], [thumb, .1]].forEach(([v, r0], i) => C[i] = damp(C[i], v < 0 ? v : r0 + v * (i === 2 ? .7 : 1.15) * (1 - h.flat), 20, dt)); if (this.form !== 'ape' && !h.touch) { C[0] -= dt * 1.2; }
       rig.b.hand.scale.setScalar(this.form === 'ape' && (this.rip.o[R ? 'R' : 'L'] || this.rip.ten?.k === (R ? 'R' : 'L')) ? .001 : 1); rig.b.f1a.rotation.x = C[0] * .8; rig.b.f1b.rotation.x = C[0] * 1.05; rig.b.f2a.rotation.x = C[1] * .8; rig.b.f2b.rotation.x = C[1] * 1.05; rig.b.f1a.rotation.y = rig.b.f1a.rotation.z = 0; rig.b.ta.rotation.set(C[2] * .45, -S * C[2] * .55, 0); rig.b.tb.rotation.set(C[2] * .5, -S * C[2] * .5, 0);
-      h.hq = (h.hq || new THREE.Quaternion()).copy(hq); h.tip.set(S * .027, -.004, .198).multiplyScalar(A).applyQuaternion(hq).add(wrist); h.wrist = wrist;
+      h.hq = (h.hq || new THREE.Quaternion()).copy(hq); h.tip.set(S * .027 * HS, -.004 * HS, .198 * HS).multiplyScalar(A).applyQuaternion(hq).add(wrist); h.wrist = wrist;
       if (holdG) { const G = this.pistol, u = G.userData; u.pull = vr ? trig : Math.min(1, (this.recoil || 0) * 3); close(rig.b, u.pull); place(G, wrist, hq, A); }
     }
     const L = vr ? this.left : null; if (L?.src) { this.lh.quaternion.copy(L.q); this.lh.position.copy(L.p); } else { this.lh.position.copy(this.head).add(t1.set(0, .07, .12).applyQuaternion(q)); this.lh.quaternion.slerp(q, 1 - Math.exp(-16 * dt)); } this.light.intensity = this.lamp && this.alive && this.form === 'ape' ? 30 * (this.flick ?? 1) : 0;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rand = (a, b) => a + Math.random() * (b - a);
 const SETS = { gun: 6, dry: 2, shell: 3, tap: 5, mtl: 5, snow: 5, land: 2, stomp: 3, whoosh: 3, punch: 3, rip: 3, skull: 2, squish: 4, die: 4, ape: 4, roar: 3, shriek: 2, moan: 3, scare: 2, servo: 2, hit: 2 };
-const ONE = ['cock', 'spin', 'laugh', 'whisper', 'breath', 'ok', 'back', 'key', 'win', 'lose', 'door', 'scrape', 'chains', 'creak', 'bells', 'sleigh', 'amb', 'drone', 'xmas'];
+const ONE = ['cock', 'spin', 'laugh', 'whisper', 'breath', 'ok', 'back', 'key', 'win', 'lose', 'door', 'scrape', 'chains', 'creak', 'bells', 'sleigh', 'amb', 'drone'];
 export const ears = { p: V(), r: V(1, 0, 0), f: V(0, 0, -1) };
 let AC, master, verb, noiseB; const buf = {}, last = {}; const t = V();
 export const snd = {
@@ -15,9 +15,9 @@ export const snd = {
     // stone-and-steel room response: early slaps, then a dark tail
     const L = AC.sampleRate * 2.4 | 0, ir = AC.createBuffer(2, L, AC.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const k = i / L; lp += ((Math.random() * 2 - 1) - lp) * (.75 - .6 * k); q[i] = lp * Math.pow(1 - k, 3.4); } for (const [ms, g] of [[11, .8], [19, .6], [31, .5], [47, .35]]) q[(ms + c * 2.3) * AC.sampleRate / 1000 | 0] += g; }
     verb = AC.createConvolver(); verb.buffer = ir; const vg = AC.createGain(); vg.gain.value = .5; verb.connect(vg).connect(master);
-    this.chase = AC.createGain(); this.chase.gain.value = 0; this.chase.connect(master); this.bed = AC.createGain(); this.bed.gain.value = .32; this.bed.connect(master); this.music = AC.createGain(); this.music.gain.value = 0; this.music.connect(master);
+    this.chase = AC.createGain(); this.chase.gain.value = 0; this.chase.connect(master); this.bed = AC.createGain(); this.bed.gain.value = .32; this.bed.connect(master);
     const names = [...ONE]; for (const k in SETS) for (let i = 0; i < SETS[k]; i++) names.push(k + i);
-    this.loading = Promise.all(names.map(async n => { try { const r = await fetch(`audio/${n}.mp3`); buf[n] = await AC.decodeAudioData(await r.arrayBuffer()); } catch { /* one missing sound must not stop the game */ } })).then(() => { this.ready = true; const loop = (n, g, rate = 1) => { if (!buf[n]) return; const s = AC.createBufferSource(); s.buffer = buf[n]; s.loop = true; s.playbackRate.value = rate; s.connect(g); s.start(); }; loop('amb', this.bed); loop('drone', this.chase, 1.35); loop('drone', this.bed, .6); loop('xmas', this.music); });
+    this.loading = Promise.all(names.map(async n => { try { const r = await fetch(`audio/${n}.mp3`); buf[n] = await AC.decodeAudioData(await r.arrayBuffer()); } catch { /* one missing sound must not stop the game */ } })).then(() => { this.ready = true; const loop = (n, g, rate = 1) => { if (!buf[n]) return; const s = AC.createBufferSource(); s.buffer = buf[n]; s.loop = true; s.playbackRate.value = rate; s.connect(g); s.start(); }; loop('amb', this.bed); loop('drone', this.chase, 1.35); loop('drone', this.bed, .6); });
     for (const f of [55, 58.4, 82.5]) { const o = AC.createOscillator(), lp = AC.createBiquadFilter(), q = AC.createGain(), l = AC.createOscillator(), lg = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = f; lp.frequency.value = 380; q.gain.value = .07; l.type = 'square'; l.frequency.value = 5.2; lg.gain.value = .05; l.connect(lg).connect(q.gain); l.start(); o.connect(lp).connect(q).connect(this.chase); o.start(); }
   },
   setVolume(v) { this.volume = v; if (this.out) this.out.gain.setTargetAtTime(v, AC.currentTime, .05); },

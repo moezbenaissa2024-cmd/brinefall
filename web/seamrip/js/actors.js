@@ -18,7 +18,7 @@ class Walker { // shared path following
 }
 
 /* ---------- apes ---------- */
-export const APE = 1.58, SIT = -.03, LOW = .075, TALL = (.626 + LOW) * APE; // SIT = where the seat of the body is, LOW = how far above the floor the arms carry the model's own zero, TALL = eye height then
+export const APE = 1.58, SIT = -.07, LOW = .075, TALL = (.626 + LOW) * APE; // SIT = where the seat of the body is, LOW = how far above the floor the arms carry the model's own zero, TALL = eye height then
 export class Ape extends Walker {
   constructor(z, name, color) {
     super(z); this.rig = new Rig('ape', APE); this.root = this.rig.root; this.name = name; this.setColor(color); this.hp = 100; this.alive = true; this.ph = rand(6); this.head = V3(); this.look = 0; this.hL = V3(); this.hR = V3(); this.aim = null; this.punch = 0; this.think = 0; this.goal = null; this.off = rand(60); this.form = 'ape'; this.inn = true; this.rip = new Rip(this);
@@ -47,7 +47,7 @@ export class Ape extends Walker {
     let hy = this.lookY || 0, hp = -lean * 1.2 + Math.sin(T * .7) * .05; if (W) { hy = clamp(ang(W.y - this.yaw), -1.3, 1.3); hp = -W.p; } this.hy = damp(this.hy || 0, hy, 12, dt); if (sl) b.head.rotation.set(sl * .02, this.hy * (1 - sl), sl * .5, 'YXZ'); else b.head.rotation.set(hp, this.hy, W ? 0 : Math.sin(T * .5) * .04, 'YXZ'); b.jaw.rotation.x = damp(b.jaw.rotation.x, sl ? .5 : this.yell > 0 ? .55 : .02 * br + this.mo * .22, 26, dt); if (this.yell > 0) this.yell -= dt;
     for (const [S, k] of [['L', 1], ['R', -1]]) {
       const p = this.ph + (k > 0 ? 0 : 1.25), st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * run, h = S === 'L' ? this.hL : this.hR; let hq = null;
-      t1.set(k * (.36 + .04 * run), .035 - LOW + lift * .24, .1 + st * .3 * run); let flat = 1; if (sit) { t1.set(k * .2 + Math.sin(T * .6 + k) * .015, .3, .36 + Math.sin(T * .43 + k) * .02); if (this.fear) { t1.set(k * .16, .48 + .01 * Math.sin(T * 23), .28); flat = -.5; } }
+      t1.set(k * (.36 + .04 * run), .043 - LOW + lift * .24, .1 + st * .3 * run); let flat = 1; if (sit) { t1.set(k * .2 + Math.sin(T * .6 + k) * .015, .3, .36 + Math.sin(T * .43 + k) * .02); if (this.fear) { t1.set(k * .16, .48 + .01 * Math.sin(T * 23), .28); flat = -.5; } }
       if (this.hung) { t1.set(k * (.4 + .06 * Math.sin(T * 9 + k)), .46 + .13 * Math.sin(T * 11 + k * 2), .16 + .1 * Math.sin(T * 13 + k)); flat = -.3; } // held up in the air, thrashing
       if (this.aim && S === 'R' && (!W || W.free)) { t1.copy(this.aim).sub(this.root.position).applyAxisAngle(UP, -this.yaw).divideScalar(APE); t2.set(-.1, .43, .02); t1.sub(t2).normalize(); t3.copy(t1); hq = qb.setFromUnitVectors(t2.set(-1, 0, 0), t3); hq.multiply(qa.setFromAxisAngle(t2.set(1, 0, 0), 1.4)); t1.multiplyScalar(.44).add(t2.set(-.1, .43, .02)); }
       if (this.hugs) t1.set(k * .13, .5 + Math.sin(T * 31 + k) * .008, .46); if (this.punch > 0 && S === 'R') t1.set(-.08, .44, .5 * Math.sin(this.punch / .3 * 3.14) + .1);
@@ -66,8 +66,8 @@ export class Ape extends Walker {
 /* ---------- monsters ---------- */
 export const KINDS = { buttons: { title: 'BUTTONS', walk: 1.6, run: 5.1, reach: 1.9, h: 1.95, sight: 17, legs: ['L', 'R'], stride: .85, voice: .7, w: 1.3, face: 1.99 },
   violet: { title: 'THE MONSTER', walk: 1.6, run: 5.1, reach: 1.9, h: 1.95, sight: 17, stride: .85, voice: 1.1, w: .1, face: 1.95, float: 1 }, // a player wears this one: no legs, it goes on its hands
-  nutcracker: { title: 'THE NUTCRACKER', walk: 1.5, run: 4.5, reach: 1.9, h: 1.98, sight: 17, legs: ['L', 'R'], stride: .8, voice: .85, w: 1.4, face: 1.93, stiff: 1 },
-  stilts: { title: 'STILTS', walk: 1.9, run: 7.4, reach: 1.9, h: 1.05, sight: 22, legs: ['L', 'R'], stride: 1.25, voice: 1.35, w: 1.7, face: 2.1, sprint: 1, crawl: 1, size: 1.15 } };
+  nutcracker: { title: 'THE NUTCRACKER', walk: 1.5, run: 4.5, reach: 1.9, h: 1.98, sight: 17, legs: ['L', 'R'], stride: .8, voice: .85, w: 1.4, face: 1.93, stiff: 1, size: 1.25 },
+  stilts: { title: 'STILTS', walk: 1.9, run: 7.4, reach: 1.9, h: 1.05, sight: 22, legs: ['L', 'R'], stride: 1.25, voice: 1.35, w: 1.7, face: 2.1, sprint: 1, crawl: 1, size: 1.32 } };
 // the purple light that hangs round it
 let aura; const haze = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 6, 64, 64, 64); g.addColorStop(0, 'rgba(150,90,255,.42)'); g.addColorStop(.45, 'rgba(110,50,220,.16)'); g.addColorStop(1, 'rgba(80,20,180,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); };
 export class Monster extends Walker {
@@ -93,8 +93,8 @@ export class Monster extends Walker {
     if (l.hit) this.att -= dt; if (l.t > 2.6) { this.att = 0; const c = randomSpot(this.zone, this.pos, 0); let b = c; for (let i = 0; i < 40; i++) { const s = randomSpot(this.zone); if (s.distanceTo(t2.set(this.pos.x, 0, this.pos.z)) < b.distanceTo(t2)) b = s; } this.leap = { t: 0, a: this.pos.clone(), y0: this.lift, b, y1: 0, v: l.v }; this.state = 'roam'; this.goal = null; }
   }
   ai(dt, G) { // G: {targets, onKill, alert, peace, frozen}
-    this.t += dt; const k = this.k; this.cool -= dt; this.eye.set(this.pos.x, k.h + this.lift, this.pos.z); if (this.leap) return this.leaping(dt, G); if (k.crawl && (this.att > 0 || this.state === 'feed')) { this.hp = 0; this.lift = damp(this.lift, 0, 12, dt); if (this.pin) { const f = 1 - Math.exp(-9 * dt), x = this.pin.x - Math.sin(this.yaw) * .92, z = this.pin.z - Math.cos(this.yaw) * .92; this.pos.x += (x - this.pos.x) * f; this.pos.z += (z - this.pos.z) * f; t1.set(this.pos.x, .75, this.pos.z); if (pushOut(this.zone, t1, .4)) { this.pos.x = t1.x; this.pos.z = t1.z; } } }
-    if (this.att > 0) { this.att -= dt; this.vel.multiplyScalar(Math.exp(-6 * dt)); if (this.victim) this.face(Math.atan2(this.victim.pos.x - this.pos.x, this.victim.pos.z - this.pos.z), dt, 14); if (this.att < .45 && this.victim) { const v = this.victim; this.victim = null; if (v.alive && Math.hypot(v.pos.x - this.pos.x, v.pos.z - this.pos.z) < k.reach + .9 && Math.abs(v.head.y - k.h) < 1.6) { G.onKill(this, v); this.state = 'feed'; this.feed = k.crawl ? 4.3 : 2.2; this.pin = k.crawl ? v.pos.clone() : null; } } return; }
+    this.t += dt; const k = this.k; this.cool -= dt; this.eye.set(this.pos.x, k.h * this.size + this.lift, this.pos.z); if (this.leap) return this.leaping(dt, G); if (k.crawl && (this.att > 0 || this.state === 'feed')) { this.hp = 0; this.lift = damp(this.lift, 0, 12, dt); if (this.pin) { const f = 1 - Math.exp(-9 * dt), x = this.pin.x - Math.sin(this.yaw) * .92, z = this.pin.z - Math.cos(this.yaw) * .92; this.pos.x += (x - this.pos.x) * f; this.pos.z += (z - this.pos.z) * f; t1.set(this.pos.x, .75, this.pos.z); if (pushOut(this.zone, t1, .4)) { this.pos.x = t1.x; this.pos.z = t1.z; } } }
+    if (this.att > 0) { this.att -= dt; this.vel.multiplyScalar(Math.exp(-6 * dt)); if (this.victim) this.face(Math.atan2(this.victim.pos.x - this.pos.x, this.victim.pos.z - this.pos.z), dt, 14); if (this.att < .45 && this.victim) { const v = this.victim; this.victim = null; if (v.alive && Math.hypot(v.pos.x - this.pos.x, v.pos.z - this.pos.z) < k.reach * this.size + .9 && Math.abs(v.head.y - k.h * this.size) < 2) { G.onKill(this, v); this.state = 'feed'; this.feed = k.crawl ? 4.3 : 2.2; this.pin = k.crawl ? v.pos.clone() : null; } } return; }
     if (this.state === 'feed') { this.vel.set(0, 0, 0); if ((this.feed -= dt) < 0) { this.state = 'roam'; this.goal = null; this.pin = null; } return; }
     let best = null, bd = 1e9;
     if (!G.peace) for (const a of G.targets) {
@@ -113,7 +113,7 @@ export class Monster extends Walker {
         this.spring = (this.spring ?? 0) - dt; if (this.spring < 0) { this.gear = ['wind', 'go', 'rest'][this.gn = ((this.gn ?? -1) + 1) % 3]; this.spring = [.95, 4.2, 3.2][this.gn]; if (this.gn === 0) snd.scream(this.eye, 1.3); if (this.gn === 2) snd.play('breath', this.eye, { v: 1.2, rate: .7, ref: 3 }); }
         sp = this.gear === 'wind' ? 0 : this.gear === 'rest' ? 1.5 : k.run;
       } else { this.spring = (this.spring ?? 7) - dt; if (this.spring < 0) { sp = 0; if (!this.wind) { this.wind = 1; snd.play('spin', this.eye, { v: 1.4, rate: .7, ref: 3 }); } if (this.spring < -1.7) { this.spring = 7; this.wind = 0; snd.play('servo', this.eye, { v: 1, ref: 3 }); } } }
-      if (best && bd < k.reach && this.cool < 0 && Math.abs(best.head.y - k.h) < 1.6) { this.att = .85; this.victim = best; this.cool = 1.6; snd.roar(this.eye, k.voice * 1.2, .8); }
+      if (best && bd < k.reach * this.size && this.cool < 0 && Math.abs(best.head.y - k.h * this.size) < 2) { this.att = .85; this.victim = best; this.cool = 1.6; snd.roar(this.eye, k.voice * 1.2, .8); }
     } else if (this.state === 'search') { sp = k.walk * 1.7; goal = this.goal; if ((this.sT -= dt) < 0) { this.state = 'roam'; this.goal = null; } else if (Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z) < 1) this.goal = randomSpot(this.zone); }
     else { if (!this.goal || Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) < 1 || (this.gt -= dt) < 0) { this.gt = 22; const near = Math.random() < .45 && G.targets.length ? pick(G.targets) : null; this.goal = near ? randomSpot(this.zone, near.pos, 0) : randomSpot(this.zone, this.pos, 8); if (near) for (let i = 0; i < 12; i++) { const s = randomSpot(this.zone); if (s.distanceTo(near.pos) < this.goal.distanceTo(near.pos) && s.distanceTo(near.pos) > 6) this.goal = s; } } goal = this.goal; }
     if (k.crawl) { // it moves in jumps: gathers itself, leaps, comes down on all fours
@@ -162,9 +162,9 @@ export class Monster extends Walker {
       if (b.lure1) { b.lure1.rotation.set(Math.sin(T * 1.8) * .12 - run * .25, 0, Math.sin(T * 1.3) * .14); b.lure2.rotation.set(Math.sin(T * 2.3) * .2, 0, Math.sin(T * 1.9) * .2); r.u.uGlow.value = 1 + .25 * Math.sin(T * 6) + (ch ? .5 : 0); }
     }
     for (const f of this.feet) { // planted feet that step when they fall behind
-      this.toW(f.home, t1).addScaledVector(this.vel, lead * .9); t1.y = f.home.y; const d = Math.hypot(t1.x - f.w.x, t1.z - f.w.z), busy = this.feet.some(o => o !== f && o.g !== f.g && o.t < .8);
+      this.toW(f.home, t1).addScaledVector(this.vel, lead * .9); t1.y = f.home.y * this.size; const d = Math.hypot(t1.x - f.w.x, t1.z - f.w.z), busy = this.feet.some(o => o !== f && o.g !== f.g && o.t < .8);
       if (f.t >= 1 && d > k.stride * (.35 + .5 * run) && (!busy || d > k.stride * 1.7)) { f.t = 0; f.a.copy(f.w); }
-      if (f.t < 1) { f.t = Math.min(1, f.t + dt / clamp(.34 - run * .15, .12, .4)); const e = f.t * f.t * (3 - 2 * f.t); f.w.lerpVectors(f.a, t1, e); f.w.y = f.home.y + Math.sin(f.t * 3.14) * k.stride * (.32); if (f.t >= 1) k.w > .2 ? snd.step(f.w, k.w * .6) : snd.skit(f.w); }
+      if (f.t < 1) { f.t = Math.min(1, f.t + dt / clamp(.34 - run * .15, .12, .4)); const e = f.t * f.t * (3 - 2 * f.t); f.w.lerpVectors(f.a, t1, e); f.w.y = f.home.y * this.size + Math.sin(f.t * 3.14) * k.stride * (.32); if (f.t >= 1) k.w > .2 ? snd.step(f.w, k.w * .6) : snd.skit(f.w); }
       if (d > 3) f.w.copy(t1); const q = r.ik(f.n[0], f.n[1], f.n[2], this.toM(f.w, t2), t3.set(f.s * .15, 0, 1)); b[f.n[2]].quaternion.copy(q).invert(); }
     r.light(dt, this.zone);
   }

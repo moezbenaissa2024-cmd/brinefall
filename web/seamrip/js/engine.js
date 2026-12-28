@@ -49,7 +49,7 @@ export function makeEnv(renderer) {
 }
 // The world uses cheap baked light on plain Lambert materials, so a headset can hold its full frame rate.
 const PAINT = { wains: 0x9aa4aa, red: 0xa8322c, green: 0x3f8060, beige: 0xcdbf9d, card: 0xb98a58, cloth: 0x8a8398, yarn: 0xb82a32, dark: 0x6a6c72 };
-const EMI = { eWhite: 0xe4f4ff, eWarm: 0xffc070, eRed: 0xff4a62, eGreen: 0x4dff96, eBlue: 0x70a8ff };
+const EMI = { eWhite: 0xe4f4ff, eWarm: 0xffc070, eRed: 0xff2e55, eGreen: 0x2dffa0, eBlue: 0x70a8ff };
 const BAKE = 5 * Math.PI;
 // Age on every wall and floor: R stains, G cracks, B grit, A water running down. One small tiling texture made at start-up
 const WORN = new Set(['conc', 'wall', 'wains', 'red', 'green', 'beige', 'brick', 'ceil', 'floor']); let wear;
@@ -71,32 +71,37 @@ const tiles = (col, more) => `{ vec3 nn = normalize(cross(dFdx(vW), dFdy(vW))); 
       ${more}
       vec2 g = vec2(u, vW.y) / .19, c = abs(fract(g) - .5), w = fwidth(g); float line = max(smoothstep(.47 - w.x, .47 + w.x, c.x), smoothstep(.47 - w.y, .47 + w.y, c.y)) * (1. - smoothstep(.25, .8, max(w.x, w.y))), id = fract(sin(dot(floor(g), vec2(12.99, 78.23))) * 43758.5), a = texture2D(uWear, vec2(u, vW.y) * .3).r;
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(${col}) * (.9 + .12 * id) * (.78 + .34 * a), vec3(.13, .14, .16), line * .8), up); }`;
+// what the mall is made of. PLANK: long tan floor tiles laid like bricks. SNOW: trodden snow over them in torn patches, muddy at the edge. SHEET: white corrugated steel between rusty red posts
+const PLANK = `{ vec2 P = q.yx / vec2(1.3, .62); P.x += .5 * mod(floor(P.y), 2.); vec2 c = abs(fract(P) - .5), w = fwidth(P); float ln = max(smoothstep(.489 - w.x, .489 + w.x, c.x), smoothstep(.478 - w.y, .478 + w.y, c.y)) * (1. - smoothstep(.3, .9, max(w.x, w.y))), id = fract(sin(dot(floor(P), vec2(12.99, 78.23))) * 43758.5);
+      vec3 t = vec3(.405, .362, .305) * (.80 + .16 * id) * (.70 + .42 * b) * (.88 + .24 * f); t = mix(t, vec3(.12, .115, .105), ln * .85); diffuseColor.rgb = mix(diffuseColor.rgb, t, hall); }`;
+const SNOWY = `diffuseColor.rgb *= 1. - .38 * (smoothstep(-.075, -.012, s_) - smoothstep(-.012, .004, s_)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.60, .645, .72) * (.80 + f * .28), smoothstep(-.006, .022, s_) * (.72 + .26 * b));`;
+const SHEET = `float w = fract(u / .3), r = smoothstep(.0, .16, w) - smoothstep(.5, .66, w), post = 1. - smoothstep(.026, .032, abs(fract(u / 3.1 + .5) - .5)); vec3 sheet = vec3(.80, .83, .87) * (.58 + .42 * r) * (.86 + .2 * a) * (1. - .28 * smoothstep(.62, .8, texture2D(uWear, vec2(u * .8, vW.y * .07)).a)); sheet = mix(sheet, vec3(.30, .075, .06) * (.8 + .4 * f), post);`;
+const PLASTER = `float pit = smoothstep(.565, .66, b * .55 + f * .45) * smoothstep(.36, .6, a); diffuseColor.rgb = diffuseColor.rgb * (.84 + .22 * a) * (.92 + .16 * f) * vec3(1., .985, .955) * (1. - .46 * pit);`;
 function scrub(s, n) {
   const fl = n === 'floor', tl = n === 'wains' || n === 'conc', wl = n === 'wall' || n === 'ceil'; if (fl || tl || wl) { s.uniforms.uWear = { value: wearTex() }; s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;'); }
+  const WP = `vec3 q = normalize(cross(dFdx(vW), dFdy(vW))); float u = abs(q.x) > abs(q.z) ? vW.z : vW.x; vec2 p = abs(q.y) > .7 ? vW.xz : vec2(u, vW.y); float a = texture2D(uWear, p * .16).r, b = texture2D(uWear, p * .61 + .3).r, f = texture2D(uWear, p * 2.1).b;`;
   s.fragmentShader = (fl || tl || wl ? 'uniform sampler2D uWear; varying vec3 vW;\n' : '') + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n { ${tidy(n)} diffuseColor.rgb *= tidy; }
-    ${fl ? `{ vec2 q = vW.xz; float r = length((q - vec2(0., -2.)) * vec2(1., 1.15)), a = texture2D(uWear, q * .11 + .4).r, b = texture2D(uWear, q * .47).r, f = texture2D(uWear, q * 2.3).b; // a light dusting of snow under the hole in the roof, flat on the tiles
-float hall = max(step(abs(q.x), 18.) * step(-11., q.y) * step(q.y, 26.), step(-34.1, q.x) * step(q.x, -17.9) * step(8.7, q.y) * step(q.y, 24.)) * step(vW.y, .05), n = a * .55 + b * .33 + f * .12; // the great hall: old tan floor showing through trodden snow
-      vec3 tan_ = vec3(.66, .57, .455) * (.62 + .5 * b) * (.9 + .2 * f); diffuseColor.rgb = mix(diffuseColor.rgb, tan_ * (.35 + .65 * dot(diffuseColor.rgb, vec3(.33)) / .5), hall * .8);
-      float s = max(smoothstep(.5, .56, n + .34 * (1. - r / 3.4)) * smoothstep(4.6, 2.6, r) * step(vW.y, .05), smoothstep(.45, .50, n) * hall); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72, .77, .85) * (.8 + f * .3), s * (.78 + .2 * b)); }` : ''}
-    ${wl ? `{ float desk_ = step(vW.x, -18.65) * step(-2.75, vW.z) * step(vW.z, 8.12) * step(vW.y, 3.55); // the computer room: mid grey plaster and a grey grid overhead
-      ${n === 'ceil' ? 'diffuseColor.rgb *= mix(vec3(.9), vec3(.5, .505, .51), desk_);' : `vec3 q = normalize(cross(dFdx(vW), dFdy(vW))); float u = abs(q.x) > abs(q.z) ? vW.z : vW.x; vec2 p = vec2(u, vW.y); float a = texture2D(uWear, p * .16).r, b = texture2D(uWear, p * .61 + .3).r, f = texture2D(uWear, p * 2.1).b, pit = smoothstep(.60, .72, b * .5 + f * .5);
-      vec3 plaster = diffuseColor.rgb * (.86 + .2 * a) * (.93 + .14 * f), hallc = plaster * vec3(.96, .955, .94) * (1. - .3 * pit);
-      float up_ = step(3.45, vW.y) * step(vW.z, 26.1) * step(abs(vW.x), 34.1), w = fract(u / .3), r = smoothstep(.0, .16, w) - smoothstep(.5, .66, w), post = 1. - smoothstep(.028, .034, abs(fract(u / 3.1 + .5) - .5)); // upstairs: white corrugated sheet between rusty red posts
-      vec3 sheet = vec3(.80, .82, .84) * (.62 + .38 * r) * (.86 + .2 * a) * (1. - .25 * smoothstep(.62, .8, texture2D(uWear, vec2(u * .8, vW.y * .07)).a)); sheet = mix(sheet, vec3(.27, .085, .07) * (.8 + .4 * f), post);
-      diffuseColor.rgb = mix(mix(hallc, sheet, up_), plaster * vec3(.60, .60, .595), desk_);`} }` : ''}
-    ${tl ? tiles(n === 'conc' ? '.62, .62, .60' : '.52, .52, .50', n === 'conc' ? `float st = step(9.2, abs(vW.x)) * step(abs(vW.x), 13.) * step(4.4, vW.z) * step(vW.z, 13.) + step(abs(vW.x), 6.8) * step(vW.z, -3.9); up *= step(.27, vW.y) * step(vW.y, 2.86) * (1. - min(st, 1.));` : '') : ''}`);
+    ${fl ? `{ vec2 q = vW.xz; float r = length((q - vec2(0., 4.5)) * vec2(1., 1.1)), a = texture2D(uWear, q * .11 + .4).r, b = texture2D(uWear, q * .47).r, f = texture2D(uWear, q * 2.3).b, n = a * .55 + b * .33 + f * .07;
+      float hall = step(-11.02, vW.x) * step(vW.y, .05), under = step(6.6, abs(vW.x)); // the start room keeps its clean square tiles
+      ${PLANK} float s_ = mix(-1., max(n - .475 - .05 * under, n + .30 * (1. - r / 4.2) - .5), hall); s_ = max(s_, mix(-1., n + .16 * smoothstep(-16.5, -11.4, vW.x) - .53, 1. - hall)); ${SNOWY} }` : ''}
+    ${wl ? `{ float desk_ = step(vW.x, -11.05) * step(vW.y, 3.55); // the start room: mid grey plaster and a grey grid overhead
+      ${n === 'ceil' ? 'diffuseColor.rgb *= mix(vec3(.60, .59, .575), vec3(.5, .497, .485), desk_);' : `${WP} float cr_ = texture2D(uWear, p * .33 + .2).g * smoothstep(.40, .62, b * .5 + a * .5); vec3 clean = diffuseColor.rgb * (.86 + .2 * a) * (.93 + .14 * f) * vec3(.63, .62, .60) * (1. - .34 * cr_); ${PLASTER} diffuseColor.rgb = mix(diffuseColor.rgb * .68, clean, desk_); }
+      ${tiles('.40, .395, .38', 'up *= step(3.42, vW.y) * step(vW.y, 4.56) * step(-11.05, vW.x) * step(vW.z, 17.05) * step(-11.05, vW.z);')} {`} }` : ''}
+    ${tl ? (n === 'conc' ? `{ ${WP} ${PLASTER} diffuseColor.rgb *= mix(vec3(1.), vec3(.80, .82, .70), step(-10.99, vW.x) * step(vW.x, -10.45) * step(vW.y, .79) * step(abs(abs(vW.z - 4.5) - 4.3), 2.3)); float hall = step(.7, q.y) * step(3.36, vW.y) * step(vW.y, 3.44) * step(vW.z, 17.02); if (hall > .5) { vec2 q = vW.xz; a = texture2D(uWear, q * .11 + .4).r; b = texture2D(uWear, q * .47).r; f = texture2D(uWear, q * 2.3).b; ${PLANK} float s_ = a * .55 + b * .33 + f * .07 - .55; ${SNOWY} } }` : '') + tiles(n === 'conc' ? '.44, .435, .42' : '.40, .395, .38', n === 'conc' ? `float st = step(abs(vW.x), 6.72) * step(vW.z, -3.9) + step(vW.x, -10.9) + step(6.5, abs(vW.x)) * step(abs(vW.x), 14.4); up *= step(.27, vW.y) * step(vW.y, 1.2) * (1. - min(st, 1.));` : '') : ''}`);
 }
 function age(s, n, den) { // den: everything past the openings is filthy except the room with the giant tree
   const paint = ['wall', 'wains', 'red', 'green', 'beige'].includes(n), thing = ['red', 'green', 'beige'].includes(n), k = n === 'ceil' ? .5 : 1, F = x => x.toFixed(3); s.uniforms.uWear = { value: wearTex() };
   s.vertexShader = 'varying vec3 vW, vWn;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz; vWn = normal;');
   s.fragmentShader = 'uniform sampler2D uWear; varying vec3 vW, vWn; float gWet = 0.;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-    float dirt = ${den ? 'max(step(7.02, abs(vW.x)), max(step(-27.58, vW.z), step(vW.z, -41.62))) * .38' : '1.'}; ${tidy(n)} vec3 clean = diffuseColor.rgb * tidy;
+    ${den ? 'float tr = step(abs(vW.x), 10.62) * step(-42.62, vW.z) * step(vW.z, -21.38);' : ''} float dirt = ${den ? '(1. - tr) * .38' : '1.'}; ${tidy(n)} vec3 clean = diffuseColor.rgb * tidy;
     { vec3 an = abs(vWn); bool up = an.y > .6; vec2 q = up ? vW.xz : an.x > an.z ? vW.zy : vW.xy; vec4 a = texture2D(uWear, q * .145), b = texture2D(uWear, q.yx * .53 + .37), c = texture2D(uWear, q * .29 + .21), f = texture2D(uWear, q * 1.9);
       float big = smoothstep(.42, .74, a.r), grit = (f.b - .5) * .2 + (b.r - .5) * .34 + (f.r - .5) * .16, dr = up ? 0. : a.a * smoothstep(.35, .62, c.r);
       ${paint ? `float w0 = c.r * .55 + b.r * .33 + f.r * .12, pl = smoothstep(.6, .612, w0), rim = smoothstep(.585, .6, w0) - pl; if (!up) diffuseColor.rgb = mix(diffuseColor.rgb, ${thing ? 'vec3(.2, .1, .06)' : 'vec3(.3, .29, .275)'} * (.7 + f.b * .6), pl * .85) + rim * .06;` : ''}
       diffuseColor.rgb *= 1. + grit * ${F(k)}; diffuseColor.rgb *= mix(vec3(1.), up ? vec3(.6, .57, .53) : vec3(.68, .64, .57), big * ${F(.8 * k)}); diffuseColor.rgb *= mix(vec3(1.), vec3(.5, .43, .34), dr * .75);
       ${thing ? '' : `float cr = c.g * smoothstep(.5, .66, a.b * .3 + a.r * .7); diffuseColor.rgb *= 1. - cr * ${F(.7 * k)};`}
-      if (up) { float sc = smoothstep(.6, .75, texture2D(uWear, vec2(q.x * .9 + q.y * .35, q.y * .06)).a); diffuseColor.rgb *= 1. + sc * .2; gWet = ${n === 'floor' || n === 'conc' ? '.25 + .75 * smoothstep(.44, .6, a.r * .8 + b.r * .2)' : '0.'} * step(0., vWn.y); diffuseColor.rgb *= 1. - .22 * gWet; } diffuseColor.rgb = mix(clean, diffuseColor.rgb, dirt); gWet *= dirt; }${den && (n === 'wains' || n === 'red') ? tiles('.60, .62, .64', '') : ''}`)
+      if (up) { float sc = smoothstep(.6, .75, texture2D(uWear, vec2(q.x * .9 + q.y * .35, q.y * .06)).a); diffuseColor.rgb *= 1. + sc * .2; gWet = ${n === 'floor' || n === 'conc' ? '.25 + .75 * smoothstep(.44, .6, a.r * .8 + b.r * .2)' : '0.'} * step(0., vWn.y); diffuseColor.rgb *= 1. - .22 * gWet; } diffuseColor.rgb = mix(clean, diffuseColor.rgb, dirt); gWet *= dirt;
+      ${den ? `{ float u = an.x > an.z ? vW.z : vW.x, a = texture2D(uWear, q * .16).r, b = texture2D(uWear, q * .61 + .3).r, f = texture2D(uWear, q * 2.1).b;
+        ${n === 'wall' ? `vec3 k_ = diffuseColor.rgb; ${SHEET} ${PLASTER} diffuseColor.rgb = mix(diffuseColor.rgb, sheet, tr);` : n === 'ceil' ? `u = vW.x; ${SHEET} diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.44, .55, .62) * (.5 + .5 * r), tr);` : n === 'conc' ? `${PLASTER} diffuseColor.rgb *= mix(vec3(1.), vec3(.50, .52, .56), tr * step(vW.y, 6.8));` : n === 'floor' ? `float hall = 1., n = a * .55 + b * .33 + f * .12; ${PLANK} float s_ = max(n - .60, mix(-1., n - .36, tr)); ${SNOWY}` : ''} }` : ''} }${den && n === 'wains' ? tiles('.50, .51, .52', '') : ''}`)
     .replace('#include <opaque_fragment>', `{ vec3 V = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normalize(vNormal), V), 0., 1.), 3.); // damp floors throw the room's light back at you
       #ifdef USE_LIGHTMAP
       outgoingLight += texture2D(lightMap, vLightMapUv).rgb * lightMapIntensity * gWet * (.03 + .34 * fr) * (.75 + .5 * texture2D(uWear, vW.xz * 1.3).b);
@@ -106,9 +111,9 @@ function age(s, n, den) { // den: everything past the openings is filthy except 
 }
 function worldMat(n, lm, zone) {
   const old = WORN.has(n) && (zone === 'den' || zone === 'mill'), neat = WORN.has(n) && zone === 'lobby'; if (zone === 'den' && n === 'brick') n = 'wall'; // the safe lobby and the table stay clean
-  if (EMI[n]) { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(EMI[n]).multiplyScalar(1.5) }); m.userData.emi = m.color.clone(); worldMats.push(m); return m; }
+  if (EMI[n]) { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(EMI[n]).multiplyScalar(1.5) }); if (n === 'eRed' || n === 'eGreen') { m.toneMapped = false; m.color.set(n === 'eRed' ? 0xec1f49 : 0x22e08c); } m.userData.emi = m.color.clone(); worldMats.push(m); return m; }
   const t = T[n] || (n in PAINT ? T[n === 'cloth' || n === 'yarn' ? 'felt' : 'metal'] : T.conc), m = new THREE.MeshLambertMaterial({ map: t.c, normalMap: t.m, lightMap: lm, lightMapIntensity: BAKE });
-  if (n in PAINT) m.color.set(PAINT[n]); if (n === 'cloth' || n === 'yarn') { m.color.multiplyScalar(3); } if (n === 'snow') m.color.setScalar(1.5);
+  if (n in PAINT) m.color.set(PAINT[n]); if (n === 'cloth' || n === 'yarn') { m.color.multiplyScalar(3); } if (n === 'snow') m.color.setScalar(zone === 'lobby' ? .82 : 1.5); if (n === 'metal' && zone === 'lobby') m.color.setScalar(.74);
   if (neat && n !== 'floor' && n !== 'ceil') m.normalScale.set(.2, .2);
   const pink = zone === 'lobby' || zone === 'den'; // the red lamps in here are pink ones
   m.onBeforeCompile = s => { s.uniforms.uFlat = flat; if (old) age(s, n, zone === 'den'); else if (neat) scrub(s, n); s.fragmentShader = 'uniform vec3 uFlat;\n' + s.fragmentShader; // let the baked light pick out the bumps too
@@ -133,8 +138,8 @@ export async function loadZone(n) {
     G.setAttribute('position', new THREE.BufferAttribute(f, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3, true));
     G.setAttribute('uv', new THREE.BufferAttribute(u, 2)); G.setAttribute('uv1', new THREE.BufferAttribute(L, 2, true)); G.setIndex(new THREE.BufferAttribute(I, 1));
     const k = q.m + q.l; mats[k] ??= worldMat(q.m, q.l === 'a' ? a : p, n);
-    // cut into 13 metre squares: whatever is behind you is not drawn
-    const cells = new Map(); for (let i = 0; i < I.length; i += 3) { const c = Math.floor(f[I[i] * 3] / 13) + ',' + Math.floor(f[I[i] * 3 + 2] / 13); let a = cells.get(c); if (!a) cells.set(c, a = []); a.push(I[i], I[i + 1], I[i + 2]); }
+    // cut into 22 metre squares: whatever is behind you is not drawn
+    const cells = new Map(); for (let i = 0; i < I.length; i += 3) { const c = Math.floor(f[I[i] * 3] / 22) + ',' + Math.floor(f[I[i] * 3 + 2] / 22); let a = cells.get(c); if (!a) cells.set(c, a = []); a.push(I[i], I[i + 1], I[i + 2]); }
     for (const a of cells.values()) {
       const S = new THREE.BufferGeometry(), box = new THREE.Box3(), v = V3(); for (const n of ['position', 'normal', 'uv', 'uv1']) S.setAttribute(n, G.attributes[n]);
       S.setIndex(new THREE.BufferAttribute(q.nv > 65535 ? new Uint32Array(a) : new Uint16Array(a), 1)); for (const i of a) box.expandByPoint(v.set(f[i * 3], f[i * 3 + 1], f[i * 3 + 2])); S.boundingBox = box; S.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
@@ -176,22 +181,23 @@ export function charMat(d, u = probeUniforms(), shell = 0) {
       .replace('#include <map_fragment>', `mk = texture2D(uMk, vMapUv).rgb;
       ${shell ? `if (mk.b < .6) discard; { vec3 q = vOb * 310., c = floor(q), f = fract(q) - .5; float h = bh(c) * .75 + .3; if (h < vLy || dot(f, f) > .42 * (1.05 - vLy)) discard; }` : ''}
       #include <map_fragment>
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTint, mk.b); diffuseColor.rgb *= 1. + .55 * (1. - mk.b) * smoothstep(.55, .85, diffuseColor.g);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTint, mk.b); diffuseColor.rgb *= 1. + .22 * (1. - mk.b) * smoothstep(.4, .6, diffuseColor.g);
       ${plush ? `float lw = 0., fa = max(fwidth(vOb.x) + fwidth(vOb.y), .0004) * .7; if (uTalk.x + uTalk.y > .01 && vOb.z > .05 && vOb.y > .455 && vOb.y < .7 && mk.b < .5) { // a talking face: the lids lift a little, the smile opens into a mouth. Same numbers as EYE and MOUTH in tools/creatures.py
-        float ax = abs(vOb.x), e = uTalk.y, o = uTalk.x, y0 = .6265 + .0065 * o, v = (vOb.y - y0) / (.6575 + .0025 * e - y0), k = smoothstep(.05, .5, e), ey = v > 0. ? (pow(pow(abs(ax - .0485) / .0312, 2.9) + pow(v, 2.9), .3448) - 1.) * .026 : 9., ed = max(ey, y0 - vOb.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.36), k * step(abs(ax - .0485), .033) * step(vOb.y, y0) * step(.622, vOb.y)); // the lower lid comes up over the eye
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.66,.635,.59) * (1. - .16 * smoothstep(.55, 1., v)), k * (1. - smoothstep(-fa, fa, ed))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07,.055,.046), .55 * k * smoothstep(.35, .85, v) * (1. - smoothstep(.0006, .0012 + fa, abs(ey))));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.0006), k * (1. - smoothstep(-fa, fa, max(length(vec2(ax - .0472, vOb.y - .6396 - .001 * e)) - .0178, y0 - vOb.y))));
-        float t = clamp(ax / .0585, 0., 1.), tip = mix(.516, .4935, o), top = .527 + .0225 * pow(t, 1.6), bot = min(tip + (.5495 - tip) * t, top - .003 * (1. - t * t * t * t)), m = smoothstep(.0, .1, o), a = min(min(top - vOb.y, vOb.y - bot), .0585 - ax), lip = (.0021 + .0115 * o) * (1. - .85 * t);
-        lw = m * step(vOb.y, top) * smoothstep(-fa, fa, min(vOb.y - bot + lip, .06 - ax)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.5), lw); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.021,.006,.007), vec3(.1,.034,.033), smoothstep(.2, 1., (top - vOb.y) / max(top - bot, .002)) * o), m * smoothstep(-fa, fa, a)); lw *= 1. - m * smoothstep(-fa, fa, a); }` : ''}
+        float ax = abs(vOb.x), e = uTalk.y, o = uTalk.x, y0 = .6106 + .0075 * o, yp = .6172 + .0045 * o + .005 * e, v = (vOb.y - y0) / (.6478 + .0065 * e - y0), k = smoothstep(.05, .5, e), ey = v > 0. ? (pow(pow(abs(ax - .0475) / .0345, 2.9) + pow(v, 2.9), .3448) - 1.) * .026 : 9., ed = max(ey, y0 - vOb.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70, .665, .59), k * (1. - smoothstep(.028, .037, abs(ax - .0475))) * step(vOb.y, y0) * smoothstep(.6031, .6101, vOb.y)); // the lower lid comes up over the eye
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.16,1.14,1.09) * (1. - .14 * smoothstep(.6, 1., v)), k * (1. - smoothstep(-fa, fa, ed))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07,.055,.046), .55 * k * smoothstep(.35, .85, v) * (1. - smoothstep(.0006, .0012 + fa, abs(ey))));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.0006), k * (1. - smoothstep(-fa, fa, max(length(vec2(ax - .0464, vOb.y - yp)) - .0216, y0 - vOb.y)))); { vec2 g_ = vec2(vOb.x - sign(vOb.x) * .0464, vOb.y - yp); float in_ = k * (1. - smoothstep(-fa, fa, ed)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.2), in_ * (1. - smoothstep(-fa, fa, length(g_ + vec2(.0052, -.0196)) - .0062))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5), in_ * (1. - smoothstep(-fa, fa, length(g_ - vec2(.0088, .0006)) - .0027))); }
+        float t = clamp(ax / .0575, 0., 1.), tip = mix(.5151, .4970, o), top = .5254 + .0214 * pow(t, 1.6), bot = min(tip + (.5468 - tip) * t, top - .003 * (1. - t * t * t * t)), m = smoothstep(.0, .1, o), a = min(min(top - vOb.y, vOb.y - bot), .0575 - ax), lip = (.0021 + .0065 * o) * (1. - .85 * t);
+        lw = m * step(vOb.y, top) * smoothstep(-fa, fa, min(vOb.y - bot + lip, .0635 - ax)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.5), lw); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.021,.006,.007), vec3(.1,.034,.033), smoothstep(.2, 1., (top - vOb.y) / max(top - bot, .002)) * o), m * smoothstep(-fa, fa, a)); lw *= 1. - m * smoothstep(-fa, fa, a); }` : ''}
       bl = 0.; if (uBlood > 0.) { float q = bn(vOb*vec3(27.,8.,27.))*.62 + bn(vOb*vec3(64.,20.,64.))*.38; float near = 1.-smoothstep(.0,.55,distance(vOb,uSoak)); bl = 1.-smoothstep(.545, .575, q + (1.-uBlood) - near*uBlood*.2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17,.001,.002)*(.6+q*.7), bl*.94); mk.r *= 1.-bl; }`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb*mk.r*uGlow*2.2;')
       .replace('#include <lights_fragment_maps>', `vec3 wN = inverseTransformDirection(normal, viewMatrix), wV = inverseTransformDirection(geometryViewDir, viewMatrix);
-      irradiance += uPA*(.65+.35*wN.y) + uPC*pow(.5+.5*dot(wN,uPD),2.)*1.7; ${plush ? 'irradiance *= mix(mix(vec3(.9, .77, .6), vec3(.2, .175, .17), mk.b), vec3(mix(1.3, .86 + .62 * smoothstep(.1, .95, wN.y), mk.b)), smoothstep(mix(-.55, -.95, mk.b), mix(-.04, .5, mk.b), wN.y)); /* light falls from above: bright crown, dark belly and chin */' : ''}
+      irradiance += uPA*(.65+.35*wN.y) + uPC*pow(.5+.5*dot(wN,uPD),2.)*1.7; ${plush ? 'irradiance *= mix(mix(vec3(.70, .67, .61), vec3(.40, .375, .37), mk.b), vec3(mix(1.06, .86 + .62 * smoothstep(.1, .95, wN.y), mk.b)), smoothstep(mix(-.55, -.95, mk.b), mix(-.04, .5, mk.b), wN.y)); /* light falls from above: bright crown, dark belly and chin */' : ''}
       float gz = 1. - clamp(dot(geometryNormal,geometryViewDir), 0., 1.); irradiance += (uPA*1.5+uPC*1.)*gz*gz*gz*${plush ? '0.' : '(mk.b*.5+.2)'}*(1.-bl);`)
       .replace('#include <opaque_fragment>', `float ro = mix(mk.g, .5, bl), gl = (1.-ro)*(1.-ro); vec3 hv = normalize(wV+uPD), rv = reflect(-wV,wN);
       outgoingLight += gl*(1.-.75*bl)*(uPC*pow(max(dot(wN,hv),0.),mix(110.,10.,ro))*1.1 + (uPA+uPC*.35)*(.25+.75*smoothstep(-.3,.9,rv.y))*(.05+.1*gz*gz));
       ${plush ? `{ vec3 gn = normalize(vNormal) * faceDirection, am = min((uPA + uPC * .45) * 1.25, vec3(1.)); float ev = 1. - abs(dot(gn, normalize(geometryViewDir)));
-        outgoingLight = mix(outgoingLight, am, lw * .92 * (1. - bl)); outgoingLight = mix(outgoingLight, am * 1.05, pow(ev, 3.) * (.08 + .13 * mk.b) * (1. - bl)); } // short hair catches the light all round the edge` : ''}
+        outgoingLight = mix(outgoingLight, am, lw * .92 * (1. - bl)); outgoingLight = mix(outgoingLight, am * 1.05, pow(ev, 3.) * (.08 + .13 * mk.b) * smoothstep(-.75, .1, wN.y) * (1. - bl)); } // short hair catches the light all round the edge` : ''}
+      ${plush ? 'outgoingLight = mix(outgoingLight, min(outgoingLight, vec3(.64, .62, .59)), (1. - mk.b) * (1. - bl) * smoothstep(.66, .56, mk.g) * (1. - lw)); // the eyes stay grey when a torch turns the face white' : ''}
       if (uGhost > .5) { if (mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.) < 1.) discard; float gr = pow(1.-abs(dot(geometryNormal,geometryViewDir)),1.4), sc = .75+.25*sin(vOb.y*260.-uTime*6.); outgoingLight = (mix(vec3(.02,.16,.42), vec3(.25,1.,1.5), gr) + dot(diffuseColor.rgb,vec3(.33))*vec3(.0,.35,.6)*(1.-mk.b*.6))*sc; }
       if (uMark > 0.) outgoingLight = mix(outgoingLight, vec3(1.,.1,.07), uMark*(.25+gz*.75));
       #include <opaque_fragment>`);
@@ -242,7 +248,10 @@ export class Rig {
     s.updateMatrixWorld(true); s.bind(new THREE.Skeleton(L)); s.frustumCulled = false; this.root.add(s); if (/^(ape|arm)/.test(name)) { const h = this.rim = new THREE.SkinnedMesh(d.geo, rimMat(this.u)); h.bind(s.skeleton, s.bindMatrix); h.frustumCulled = false; h.raycast = () => {}; s.add(h); } this.root.scale.setScalar(scale); this.scale = scale; this.pt = rand(.3); this.pcol = [new THREE.Color(), new THREE.Color(), V3(0, 1, 0)];
   }
   untwist(s, axis) { // hand the wrist's roll out along the forearm. The angle is followed past half a turn instead of snapping round
-    const b = this.b, q = b['hand' + s].quaternion; if (!b[`larm${s}_1`]) return; let a = 2 * Math.atan2(q[axis], q.w); const T = this.tw ??= {}, o = T[s] ?? 0; while (a - o > Math.PI) a -= 2 * Math.PI; while (a - o < -Math.PI) a += 2 * Math.PI; if (Math.abs(a) > 4.4) a -= Math.sign(a) * 2 * Math.PI; T[s] = a; for (let k = 1; k <= TW; k++) b[`larm${s}_${k}`].rotation[axis] = a * k / TW;
+    const b = this.b, q = b['hand' + s].quaternion; if (!b[`larm${s}_1`]) return; let a = 2 * Math.atan2(q[axis], q.w); const T = this.tw ??= {}, o = T[s] ?? 0; while (a - o > Math.PI) a -= 2 * Math.PI; while (a - o < -Math.PI) a += 2 * Math.PI; if (Math.abs(a) > 4.4) a -= Math.sign(a) * 2 * Math.PI; T[s] = a;
+    if (this.rim) { // share the roll with the elbow and the shoulder too, so no part of the arm wrings like a wet towel
+      const U = b['uarm' + s], M = b['larm' + s], h = b['hand' + s], v = _t.set(+(axis === 'x'), 0, +(axis === 'z')); _q1.setFromAxisAngle(v, a * .3); _q2.setFromAxisAngle(v, a * .6); U.quaternion.multiply(_q1); M.quaternion.premultiply(_q1.invert()).multiply(_q2); h.quaternion.premultiply(_q2.invert()); a *= .4; }
+    const H = b['hand' + s], h = H.userData.r, st = this.rim ? H.position.length() / h.length() - 1 : 0; for (let k = 1; k <= TW; k++) { const w = b[`larm${s}_${k}`]; w.rotation[axis] = a * k / TW; w.scale[axis] = 1 + st; } // the whole forearm fits its length in one smooth piece
   }
   pose(b, p, q) { // model-space pose of a bone
     const ch = []; for (let o = b; o && o !== this.mesh; o = o.parent) ch.unshift(o);
@@ -251,7 +260,9 @@ export class Rig {
   ik(A, B, C, target, pole) { // two-bone IK in model space
     const r = this.rest, a = _a, pq = _pq, bA = this.b[A], bB = this.b[B];
     this.pose(bA.parent, a, pq); a.add(_t.copy(bA.position).applyQuaternion(pq));
-    const d1 = _d1.subVectors(r[B], r[A]), d2 = _d2.subVectors(r[C], r[B]), l1 = d1.length(), l2 = d2.length();
+    const d1 = _d1.subVectors(r[B], r[A]), d2 = _d2.subVectors(r[C], r[B]), L1 = d1.length(), L2 = d2.length(); let l1 = L1, l2 = L2;
+    if (this.rim) { // a player's arm grows or shrinks a little to fit where the hand is, so it stays straight and the elbow never sticks out
+      const T = target.distanceTo(a) * 1.012; l1 = L1 * clamp(T / (L1 + L2), .9, 1.08); l2 = clamp(T - l1, L2 * .66, L2 * 1.35); bB.position.copy(d1).multiplyScalar(l1 / L1); this.b[C].position.copy(d2).multiplyScalar(this.fit = l2 / L2); }
     const D = _D.subVectors(target, a); const L = clamp(D.length(), Math.abs(l1 - l2) + .01, l1 + l2 - .004); D.normalize();
     const c = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), s = Math.sqrt(Math.max(0, 1 - c * c));
     const pl = _pl.copy(pole).addScaledVector(D, -pole.dot(D)).normalize(), e = _e.copy(D).multiplyScalar(c * l1).addScaledVector(pl, s * l1), end = _n.copy(D).multiplyScalar(L);
@@ -320,7 +331,7 @@ function buildNav(z) {
 export function cellNear(z, x, y) { x -= z.nav.x || 0; y -= z.nav.z || 0; const { R, W, G } = z.nav, i = clamp(Math.floor((x + R) / CS), 1, W - 2), j = clamp(Math.floor((y + R) / CS), 1, W - 2); for (let r = 0; r < 12; r++) { let b = -1, bd = 1e9; for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) if (Math.max(Math.abs(a), Math.abs(c)) === r) { const q = i + a, w = j + c; if (q > 0 && w > 0 && q < W - 1 && w < W - 1 && G[w * W + q] && a * a + c * c < bd) { bd = a * a + c * c; b = w * W + q; } } if (b >= 0) return b; } return j * W + i; }
 export const cellPos = (z, c, o = V3()) => { const { R, W, x = 0, y = 0, z: q = 0 } = z.nav; return o.set(x - R + (c % W + .5) * CS, y, q - R + (Math.floor(c / W) + .5) * CS); };
 // the whole lobby map as somewhere to play: the same walls, and the big halls' walking map moved to where the halls hang
-export function mall(L, D, p) { const f = D.nav.free, S = []; const m = { ...L, name: 'mall', nav: { ...D.nav, x: p.x, y: p.y, z: p.z } }; for (let i = 0; i < 400 && S.length < 26; i++) { const c = cellPos(m, pick(f)); if (S.every(s => Math.hypot(s[0] - c.x, s[2] - c.z) > 6)) S.push([c.x, c.y + .1, c.z]); } m.marks = { ...L.marks, spawn: S, mon: [[0, .1, 5.5]], vents: [] }; return m; }
+export function mall(L, D, p) { const f = D.nav.free, S = []; const m = { ...L, name: 'mall', nav: { ...D.nav, x: p.x, y: p.y, z: p.z } }; for (let i = 0; i < 400 && S.length < 26; i++) { const c = cellPos(m, pick(f)); if (S.every(s => Math.hypot(s[0] - c.x, s[2] - c.z) > 6)) S.push([c.x, c.y + .1, c.z]); } m.marks = { ...L.marks, spawn: S, mon: [[9, .1, -6.4]], vents: [] }; return m; }
 export const randomSpot = (z, from, min = 0) => { for (let i = 0; i < 30; i++) { const p = cellPos(z, pick(z.nav.free)); if (!from || p.distanceTo(from) > min) return p; } return cellPos(z, pick(z.nav.free)); };
 let gS, cF, stamp = 0, sV;
 export function findPath(z, a, b) {

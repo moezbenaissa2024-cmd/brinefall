@@ -3,7 +3,7 @@ import numpy as np, math, json, sys, os
 from numba import njit, prange
 from skimage import measure
 from PIL import Image
-OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','web','seamrip','assets')
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','web','assets')
 
 @njit(cache=True,fastmath=True)
 def h3(x,y,z):
@@ -236,7 +236,7 @@ class Model:
     def chain(s,pts,rs,mat,bones,k=.03,mir=False,cut=False):
         if isinstance(bones,str):bones=[bones]*(len(pts)-1)
         for i in range(len(pts)-1):s.cap(pts[i],pts[i+1],rs[i],rs[i+1],mat,bones[i],k,mir,cut)
-    def build(s,voxel=.008,tris=9000,tex=1024,tau=.03,ao=1.,preview=True):
+    def build(s,voxel=.008,tris=9000,tex=1024,tau=.03,ao=1.,preview=True,edge=0):
         import bpy
         PS=np.array(s.P,np.float64);MT=np.array(s.M,np.float64)
         lo=np.full(3,9.);hi=-lo
@@ -267,6 +267,14 @@ class Model:
             if len(comp)<60:kill+=comp
         bmesh.ops.delete(bm,geom=kill,context='VERTS');bm.to_mesh(me);bm.free()
         md=ob.modifiers.new('d','DECIMATE');md.ratio=min(1,tris/len(me.polygons));bpy.ops.object.modifier_apply(modifier='d')
+        if edge: # no long thin triangles: they crack open when an arm turns
+            import bmesh
+            bm=bmesh.new();bm.from_mesh(me)
+            for _ in range(5):
+                L=[e for e in bm.edges if e.calc_length()>edge]
+                if not L:break
+                bmesh.ops.subdivide_edges(bm,edges=L,cuts=1);bmesh.ops.triangulate(bm,faces=[f for f in bm.faces if len(f.verts)>3])
+            bmesh.ops.beautify_fill(bm,faces=bm.faces[:],edges=[e for e in bm.edges if len(e.link_faces)==2 and e.calc_face_angle(9)<.12]);bm.to_mesh(me);bm.free();me.update()
         md=ob.modifiers.new('t','TRIANGULATE');bpy.ops.object.modifier_apply(modifier='t')
         bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT')
         bpy.ops.uv.smart_project(angle_limit=math.radians(66),island_margin=.004,area_weight=.3);bpy.ops.object.mode_set(mode='OBJECT')
