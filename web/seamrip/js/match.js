@@ -2,7 +2,7 @@
 import { V3, rand, pick, snd, randomSpot, cellNear, cellPos, los, gridLos } from './engine.js';
 import { Ape, Monster, COLORS } from './actors.js';
 import { MODES, INDOOR } from './dress.js';
-const NAMES = ['MOPSY', 'PATCHES', 'FIZZ', 'NUGGET', 'TINSEL', 'BISCUIT', 'WOBBLE', 'PICKLE', 'SOCKS', 'TOFFEE', 'RAGGY', 'BUBBLES', 'CRUMB', 'NOODLE', 'WAFFLE'];
+export const NAMES = ['MOPSY', 'PATCHES', 'FIZZ', 'NUGGET', 'TINSEL', 'BISCUIT', 'WOBBLE', 'PICKLE', 'SOCKS', 'TOFFEE', 'RAGGY', 'BUBBLES', 'CRUMB', 'NOODLE', 'WAFFLE'];
 const RULES = { hunt: { bots: 5, time: 300 }, forest: { bots: 7, time: 240 }, mall: { bots: 7, time: 240 }, fight: { bots: 6, time: 600 }, classic: { bots: 0, need: 2 }, loaded: { bots: 0, need: 2 }, potato: { bots: 0, need: 2 }, breaking: { bots: 0, need: 3 } }; // the roulette table is for real players only
 export const SEAT = .49, SIT = .968; // a hand's width off the back of the chair
 export class Match {

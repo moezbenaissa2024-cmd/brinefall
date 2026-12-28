@@ -1,7 +1,7 @@
 // Sound: recorded samples (see CREDITS.md) played in 3D, with a few synthesised layers underneath.
 import * as THREE from 'three';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rand = (a, b) => a + Math.random() * (b - a);
-const SETS = { gun: 6, dry: 2, shell: 3, tap: 5, mtl: 5, snow: 5, land: 2, stomp: 3, whoosh: 3, punch: 3, rip: 3, skull: 2, squish: 4, die: 4, ape: 4, roar: 3, shriek: 2, moan: 3, scare: 2, servo: 2, hit: 2 };
+const SETS = { gun: 6, dry: 2, shell: 3, tap: 5, mtl: 5, snow: 5, land: 2, stomp: 3, whoosh: 3, punch: 3, rip: 3, skull: 2, squish: 4, die: 4, ape: 4, roar: 3, shriek: 2, moan: 3, scare: 2, servo: 2, hit: 2, smash: 3 };
 const ONE = ['cock', 'spin', 'laugh', 'whisper', 'breath', 'ok', 'back', 'key', 'win', 'lose', 'door', 'scrape', 'chains', 'creak', 'bells', 'sleigh', 'amb', 'drone'];
 export const ears = { p: V(), r: V(1, 0, 0), f: V(0, 0, -1) };
 let AC, master, verb, noiseB; const buf = {}, last = {}; const t = V();

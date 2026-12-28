@@ -51,7 +51,7 @@ export class Computer {
     if (pg === 'COLOUR') return Object.keys(G.COLORS).slice(0, 10).map(c => ({ s: c, on: G.me.colorName === c, col: G.COLORS[c], f: () => G.setColor(c) }));
     if (pg === 'ROOM') return [{ s: 'JOIN A PUBLIC ROOM', on: G.net.online && G.net.pub, f: () => G.net.quick() }, { s: 'LEAVE ROOM, PLAY OFFLINE', on: !G.net.online, f: () => G.net.leave() }];
     if (pg === 'SETTINGS') return [tog('turn', 'TURNING', ['SNAP', 'SMOOTH']), tog('arms', 'ARM LENGTH', ['NORMAL', 'LONG', 'EXTRA LONG']), tog('gore', 'GORE', ['INSANE', 'SOME', 'NONE']), tog('look', 'LOOK', ['CINEMATIC', 'PLAIN'])];
-    if (pg === 'BUNDLE') return [{ s: 'WEAR THE PURPLE MONSTER', on: !S.skin, f: () => G.setting('skin', 0) }, { s: 'WEAR BUTTONS', on: !!S.skin, f: () => G.setting('skin', 1) }, { s: 'PLAY THE FOREST MAP', f: () => G.pickMode('forest') }];
+    if (pg === 'BUNDLE') return [{ s: 'WEAR THE PURPLE MONSTER', on: !S.skin, f: () => G.setting('skin', 0) }, { s: 'WEAR BUTTONS', on: !!S.skin, f: () => G.setting('skin', 1) }, { s: 'PLAY THE CAMPFIRE MAP', f: () => G.pickMode('forest') }];
     return [];
   }
   draw() { // plain terminal text, as an old office machine would show it

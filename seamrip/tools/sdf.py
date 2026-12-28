@@ -3,7 +3,7 @@ import numpy as np, math, json, sys, os
 from numba import njit, prange
 from skimage import measure
 from PIL import Image
-OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','web','assets')
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..', '..', 'web', 'seamrip', 'assets')
 
 @njit(cache=True,fastmath=True)
 def h3(x,y,z):
@@ -58,6 +58,10 @@ def prim(P,x,y,z):
         u=P[16]*px+P[19]*py+P[22]*pz;v=P[17]*px+P[20]*py+P[23]*pz;w=P[18]*px+P[21]*py+P[24]*pz
         q=math.sqrt(u*u+w*w)-P[7]
         return math.sqrt(q*q+v*v)-P[8]
+    if P[0]==3: # block with rounded edges: half sizes in radii, r1 = rounding
+        px=x-P[1];py=y-P[2];pz=z-P[3];r=P[7]
+        u=abs(P[16]*px+P[19]*py+P[22]*pz)-P[13]+r;v=abs(P[17]*px+P[20]*py+P[23]*pz)-P[14]+r;w=abs(P[18]*px+P[21]*py+P[24]*pz)-P[15]+r
+        return math.sqrt(max(u,0.)**2+max(v,0.)**2+max(w,0.)**2)+min(max(u,max(v,w)),0.)-r
     px=x-P[1];py=y-P[2];pz=z-P[3]
     u=(P[16]*px+P[19]*py+P[22]*pz)/P[13];v=(P[17]*px+P[20]*py+P[23]*pz)/P[14];w=(P[18]*px+P[21]*py+P[24]*pz)/P[15]
     k0=math.sqrt(u*u+v*v+w*w)
@@ -233,10 +237,12 @@ class Model:
         s._add([1,*c,0,0,0,0,0,k,int(cut),s.mi[mat],s.bi[bone],*r,*rotm(rot).ravel()],mir,bone)
     def tor(s,c,R,r,mat,bone,k=.01,rot=(0,0,0),mir=False):
         s._add([2,*c,0,0,0,R,r,k,0,s.mi[mat],s.bi[bone],1,1,1,*rotm(rot).ravel()],mir,bone)
+    def box(s,c,h,r,mat,bone,k=.01,rot=(0,0,0),mir=False,cut=False):
+        s._add([3,*c,0,0,0,r,r,k,int(cut),s.mi[mat],s.bi[bone],*h,*rotm(rot).ravel()],mir,bone)
     def chain(s,pts,rs,mat,bones,k=.03,mir=False,cut=False):
         if isinstance(bones,str):bones=[bones]*(len(pts)-1)
         for i in range(len(pts)-1):s.cap(pts[i],pts[i+1],rs[i],rs[i+1],mat,bones[i],k,mir,cut)
-    def build(s,voxel=.008,tris=9000,tex=1024,tau=.03,ao=1.,preview=True,edge=0):
+    def build(s,voxel=.008,tris=9000,tex=1024,tau=.03,ao=1.,preview=True,edge=0,wrist=None):
         import bpy
         PS=np.array(s.P,np.float64);MT=np.array(s.M,np.float64)
         lo=np.full(3,9.);hi=-lo
@@ -318,7 +324,12 @@ class Model:
         # unique verts
         key=np.c_[L,np.round(UV*65535).astype(int)];_,ui,inv=np.unique(key,axis=0,return_index=True,return_inverse=True);inv=inv.ravel()
         VV=V[L[ui]];NN=N[L[ui]];UU=UV[ui]
-        nb=len(s.B);sk=skin(PS,VV,nb,tau);o=np.argsort(-sk,axis=1)[:,:4]
+        nb=len(s.B);sk=skin(PS,VV,nb,tau);
+        if wrist: # hand the skin over from the forearm to the hand gradually, so a bent wrist stays one smooth sleeve
+            for S_,k in (('L',1),('R',-1)):
+                l,h=s.bi['larm'+S_],s.bi['hand'+S_];t=np.clip((VV[:,0]*k-(wrist[0]-wrist[1]*1.3))/(wrist[1]*2),0,1);t=t*t*(3-2*t);on=(VV[:,0]*k>.55)&(VV[:,0]*k<wrist[0]+wrist[1]);a=sk[:,l]+sk[:,h]
+                sk[on,l]=(a*(1-t))[on];sk[on,h]=(a*t)[on]
+        o=np.argsort(-sk,axis=1)[:,:4]
         if o.shape[1]<4:o=np.pad(o,((0,0),(0,4-o.shape[1])))
         ww=np.take_along_axis(sk,o,1);
         if nb<4:ww[:,nb:]=0

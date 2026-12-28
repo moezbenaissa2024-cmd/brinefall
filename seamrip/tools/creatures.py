@@ -32,14 +32,14 @@ def fray_noise(P):
         x, y, z = P[i, 0], P[i, 1], P[i, 2]; O[i, 0] = .6 * vn(x * 62, y * 62, z * 62) + .55 * vn(x * 150 + 4, y * 150, z * 150) + .35 * vn(x * 310, y * 310 + 2, z * 310); O[i, 1] = .75 * vn(x * 105 + 11, y * 105, z * 105) + .55 * vn(x * 240, y * 240, z * 240 + 6)
     return O
 
-EAR = (.1585, .634, -.018)
-# where everything sits on the face. engine.js draws the same mouth and eyes when somebody talks, so keep the two in step
-EYE = dict(x=.0475, y0=.6106, y1=.6478, w=.0345, px=.0464, py=.6172, r=.0216); MOUTH = dict(w=.0575, y=.5468, lip=.5254, tip=.5151)
+EAR = (.1560, .6560, -.012); EK = .86   # EK: how big an ear is next to the drawing its folds were measured on
+# where everything sits on the face, measured off pictures. engine.js draws the same mouth and eyes when somebody talks, so keep the two in step
+EYE = dict(x=.0545, y0=.6305, y1=.6675, w=.0345, px=.0532, py=.6410, r=.0188); MOUTH = dict(w=.0640, y=.5600, lip=.5390, tip=.5265)
 
 def ape_paint(p, n, col, nm, ro, occ):
     """Fur, then the pale felt markings with their torn edges (belly, face, ears), then eyes, nostrils and a small smile, seen from the front."""
     x, y, z = p.T; ax = abs(x); ss = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); P = np.ascontiguousarray(p, dtype=np.float64)
-    H, B, G, C = fur_noise(P * .72).T; F, D = fray_noise(P).T; lin = lambda h: np.array(hexc(h)); hair = 1.03 - .14 * H + .09 * B + .21 * C + .08 * G - .08 * ss(-.05, .3, -C)
+    H, B, G, C = fur_noise(P * 1.15).T; F, D = fray_noise(P).T; lin = lambda h: np.array(hexc(h)); hair = 1.05 - .22 * H + .10 * B + .30 * C + .17 * G - .13 * ss(-.05, .3, -C)
     fur = np.clip(.60 * hair, .1, 1.); col[:, :3] = (fur * (.45 + .55 * occ))[:, None]; col[:, 3] = 1; ro[:, 0] = .96
     def put(k, c, tint=0., rough=None, flat=0.):
         k = np.clip(k, 0, 1)[:, None]; col[:, :3] = col[:, :3] * (1 - k) + np.asarray(c) * (.4 + .6 * occ[:, None]) * k; col[:, 3] = col[:, 3] * (1 - k[:, 0]) + tint * k[:, 0]
@@ -47,32 +47,70 @@ def ape_paint(p, n, col, nm, ro, occ):
         if flat: nm[:] = nm * (1 - k * flat) + np.array([0, 0, 1.]) * k * flat
     def patch(d, on, c, rough=.5, band=.0185, dirt=.62, wander=.0036):
         e = d + F * wander; col[:, :3] *= (1 - on * (1 - ss(.0, .0065, abs(e - .002))) * .38)[:, None]            # the fur is pressed dark along the seam
-        put(on * (1 - ss(-.0009, .0009, e)), lin(c) * (1 - rough * .30 * H + rough * .09 * B + rough * .06 * G)[:, None])
+        put(on * (1 - ss(-.0009, .0009, e)), lin(c) * (1 - rough * .44 * H + rough * .30 * B + rough * .34 * C + rough * .20 * G)[:, None])
         k = ss(-band, -.0055, e) * (1 - ss(-.0036, -.0014, e)); put(on * k * np.clip(.72 + .8 * D, .1, 1) * dirt, lin('#85817a'))   # a grubby band
         put(on * (1 - ss(.0002, .0015, abs(e + .0008) - .0003)) * .75, lin('#fbf7ef'))                               # and a pale fringe right at the edge
     # belly: a tall arch, rounder on top, squarer at the seat
-    yc = .272; ry = np.where(y > yc, .158, .146); ex = np.where(y > yc, 2.7, 3.2); rx = .126 - .008 * ss(yc, .42, y); q = ((ax / rx) ** ex + (abs(y - yc) / ry) ** ex) ** (1 / ex)
-    patch((q - 1) * .13, (z > .0) * (y < .462), '#d6cebd', .5, .021, .9, .003)
+    yc = .245; ry = np.where(y > yc, .176, .171); ex = np.where(y > yc, 2.05, 3.0); rx = .143; q = ((ax / rx) ** ex + (abs(y - yc) / ry) ** ex) ** (1 / ex)
+    patch((q - 1) * .13, (z > .0) * (y < .468), '#e4ddd1', .42, .021, .9, .003)
     # face: a wide soft square round the eyes, nipped in at the cheeks, then a round muzzle that takes in the whole chin
-    h = (y > .470) * (z > -.02); up = (((ax / .1265) ** 2.6 + (abs(y - .6325) / .0665) ** 2.6) ** (1 / 2.6) - 1) * .08 + .0115 * np.exp(-(x / .027) ** 2) * (y > .640); lo = (((ax / .110) ** 2.15 + (abs(y - .5475) / .0605) ** 2.15) ** (1 / 2.15) - 1) * .075
-    k = .004; m = np.clip(.5 + .5 * (lo - up) / k, 0, 1); d = lo * (1 - m) + up * m - k * m * (1 - m); patch(d, h, '#cdc8bd', .30, .0165, .8, .0034)
+    h = (y > .468) * (z > -.02); up = (((ax / .1260) ** 2.6 + (abs(y - .6590) / .0710) ** 2.6) ** (1 / 2.6) - 1) * .08 + .0095 * np.exp(-(x / .026) ** 2) * (y > .665); lo = (((ax / .1200) ** 2.3 + (abs(y - .5570) / .0715) ** 2.3) ** (1 / 2.3) - 1) * .075
+    k = .017; m = np.clip(.5 + .5 * (lo - up) / k, 0, 1); d = lo * (1 - m) + up * m - k * m * (1 - m); patch(d, h, '#dedbd5', .20, .0165, .72, .0034)
     # ears: pale felt in front, a dirty hollow, a clean rolled rim. The backs stay fur
-    X0, Y0, Z0 = EAR; u = (ax - X0) * .883 - (z - Z0) * .469; v = y - Y0; face_ = (ax > .1445) * (abs(v) < .1) * ss(.10, .32, np.sign(x) * n[:, 0] * .469 + n[:, 2] * .883)
-    eq = np.hypot((u - .1 * v) / .0535, (v + .1 * u) / .0645); patch((eq - 1) * .058, face_, '#d8d2c5', .55, .013, 1., .0042)
+    X0, Y0, Z0 = EAR; u = (ax - X0) * .883 - (z - Z0) * .469; v = y - Y0; u = u / EK; v = v / EK; face_ = (ax > .1440) * (abs(v) < .1) * ss(.10, .32, np.sign(x) * n[:, 0] * .469 + n[:, 2] * .883)
+    eq = np.hypot((u - .1 * v) / .0535, (v + .1 * u) / .0645); patch((eq - 1) * .058 * EK, face_, '#e6e1d7', .45, .013, 1., .0042)
     fold = np.exp(-((eq - .66 - .05 * F) / .10) ** 2) * ss(-.045, .02, v + u * .6); put(face_ * fold * np.clip(.45 + .9 * D, 0, 1) * .85, lin('#7d7062'))                      # the fold that runs round the top and the outside
     fold2 = np.exp(-((np.hypot((u + .004) / .021, (v - .012) / .034) - 1 - .10 * F) / .16) ** 2) * ss(-.02, .012, v); put(face_ * fold2 * np.clip(.35 + .9 * D, 0, 1) * .6, lin('#8b7d6d'))
     put(face_ * (1 - ss(.0045, .0095, np.hypot((u - .003) * 1.1, (v + .021) * .9) + F * .0016)) * .4, lin('#5a5148'))                                                                      # and the ear hole, close to the head
     # eyes: a grey white under a soft thin lid, and a big black pupil cut flat along the bottom lid
     f = h * (z > .05); aa = lambda d, w=.0007: 1 - ss(-w, w, d); E = EYE
     ex = ax - E['x']; hh = E['y1'] - E['y0']; low = E['y0'] - .0016 * np.clip(ex / E['w'], -1, 1); v = (y - low) / hh; eye = np.where(v > 0, ((abs(ex) / E['w']) ** 2.9 + abs(v) ** 2.9) ** (1 / 2.9) - 1, 9.) * .026; ed = np.maximum(eye, low - y)
-    put(f * (1 - ss(-.002, .0075, np.where(v > -.2, ((abs(ex) / (E['w'] + .004)) ** 2.4 + abs(v / 1.12) ** 2.4) ** (1 / 2.4) - 1, 9.) * .026)) * .1, lin('#8f8880'))
-    put(f * aa(ed, .0008), lin('#fbf8f2') * (1 - .14 * ss(.6, 1., v))[:, None], 0, .5, 1.); put(f * (1 - ss(.0006, .0017, abs(eye))) * ss(.35, .85, v) * (.35 + .4 * ss(-.4, .8, ex / E['w'])), lin('#4a423c'), 0, .6, 1.)
-    put(f * aa(np.maximum(np.hypot(ax - E['px'], y - E['py']) - E['r'], low - y), .0007), lin('#020202'), 0, .4, 1.)
-    s = np.sign(x) * E['px']; inn_ = 1 - ss(-.0005, .0009, ed); put(f * inn_ * aa(np.hypot(x - s + .0052, y - E['y0'] - .0262) - .0062, .0009), lin('#ffffff'), 0, .3, 1.); put(f * inn_ * aa(np.hypot(x - s - .0088, y - E['y0'] - .0072) - .0027, .0007), lin('#b9b4ae'), 0, .3, 1.)   # one big shine up on the left, one small one down on the right, the same way round in both eyes
-    put(f * aa(np.hypot((ax - .0228 - .12 * (y - .5664)) / .9, y - .5664) - .0054), lin('#080605'), 0, .9, 1.)
+    put(f * (1 - ss(-.002, .0075, np.where(v > -.2, ((abs(ex) / (E['w'] + .004)) ** 2.4 + abs(v / 1.12) ** 2.4) ** (1 / 2.4) - 1, 9.) * .026)) * .0, lin('#8f8880'))
+    put(f * aa(ed, .0008), lin('#d9d5ce') * (1 - .30 * ss(.35, 1., v))[:, None], 0, .5, 1.); put(f * (1 - ss(.0006, .0017, abs(eye))) * ss(.35, .85, v) * (.35 + .4 * ss(-.4, .8, ex / E['w'])), lin('#4a423c'), 0, .6, 1.)
+    put(f * aa(np.maximum(np.hypot(ax - E['px'], y - E['py']) - E['r'], low - y), .0007), lin('#000000'), 0, .5, 1.)
+    s = np.sign(x) * E['px']; inn_ = 1 - ss(-.0005, .0009, ed); put(f * inn_ * aa(np.hypot(x - s + .0098, y - E['py'] - .0100) - .0034, .0009), lin('#ffffff'), 0, .25, 1.); put(f * inn_ * aa(np.hypot(x - s - .0088, y - E['py'] + .0020) - .0018, .0007), lin('#77736e'), 0, .3, 1.)   # one big shine up on the left, one small one down on the right, the same way round in both eyes
+    put(f * aa(np.hypot((ax - .0225 - .12 * (y - .5810)) / .9, y - .5810) - .0048), lin('#080605'), 0, .9, 1.)
     # the smile: a black line, thick in the middle, running up to two thin corners, with a pale lower lip
-    M = MOUTH; t = np.clip(ax / M['w'], 0, 1); top = M['lip'] + (M['y'] - M['lip']) * t ** 2; bot = M['tip'] + (M['y'] - M['tip']) * t; bot = np.minimum(bot, top - .0030 * (1 - t ** 6)); inn = np.maximum(np.maximum(y - top, bot - y), ax - M['w'])
-    put(f * aa(np.maximum(inn - .0021, ax - M['w'] - .001), .0008) * (y < top), lin('#ffffff'), 0, .6, 1.); put(f * aa(inn, .0007), lin('#120607'), 0, .7, 1.)
+    M = MOUTH; t = np.clip(ax / M['w'], 0, 1); top = M['lip'] + (M['y'] - M['lip']) * t ** 1.35; bot = M['tip'] + (M['y'] - M['tip']) * t; bot = np.minimum(bot, top - .0042 * (1 - t ** 6)); inn = np.maximum(np.maximum(y - top, bot - y), ax - M['w'])
+    put(f * aa(np.maximum(inn - .0009, ax - M['w'] - .001), .0008) * (y < top), lin('#ffffff'), 0, .6, 1.); put(f * aa(inn, .0007), lin('#120607'), 0, .7, 1.)
+
+PH = 1.34   # how much bigger the little one's head is, grown from the neck up
+PUP = dict(px=.0505, py=.6180, w=.0430, h=.0375); PEAR = (.1520, .6440, -.012)   # his eyes, in head numbers before growing; the same numbers are in web/js/engine.js
+
+HAT_BRIM = [(.1310 * math.cos(i / 20 * math.tau), .7050 + .008 * math.sin(i / 20 * math.tau), -.012 + .1310 * math.sin(i / 20 * math.tau)) for i in range(21)]; BRIM_R = .0305   # his Santa hat, in head numbers: a thick fluffy edge,
+HAT = [(0, .720, -.012, .1420), (.003, .752, -.013, .1330), (.012, .790, -.014, .1090), (.038, .820, -.010, .0790), (.084, .829, .001, .0510), (.138, .812, .018, .0320), (.173, .780, .034, .0210), (.189, .748, .043, .0160)]; POM = (.195, .719, .048, .0265)   # a soft red cone that flops over to his left, and a ball on the end
+
+def hat_d(x, y, z):
+    """How far a point is from the fluffy white parts and from the red part of the hat."""
+    p = np.stack([x, y, z], 1); w = np.hypot(np.hypot(x, z + .012) - .1310, y - .7050 - .008 * (z + .012) / .1310) - BRIM_R; bl = np.linalg.norm(p - np.array(POM[:3]), axis=1) - POM[3]; ball = bl < w; w = np.minimum(w, bl); r = np.full(len(p), 9.)
+    for a, b in zip(HAT, HAT[1:]): A = np.array(a[:3]); d = np.array(b[:3]) - A; t = np.clip(((p - A) @ d) / (d @ d), 0, 1); r = np.minimum(r, np.linalg.norm(p - A - t[:, None] * d, axis=1) - (a[3] + (b[3] - a[3]) * t))
+    return w, r, ball
+
+def pup_paint(p, n, col, nm, ro, occ):
+    """The little one: soft grey face and belly, two huge round shiny black eyes, a tiny nose and a tiny smile."""
+    x, y, z = p.T; ax = abs(x); ss = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); P = np.ascontiguousarray(p, dtype=np.float64)
+    H, B, G, C = fur_noise(P * .95).T; F, D = fray_noise(P * .8).T; lin = lambda h: np.array(hexc(h)); hair = 1.03 - .15 * H + .07 * B + .20 * C + .11 * G
+    col[:, :3] = (np.clip(.60 * hair, .1, 1.) * (.5 + .5 * occ))[:, None]; col[:, 3] = 1; ro[:, 0] = .96
+    def put(k, c, tint=0., rough=None, flat=0.):
+        k = np.clip(k, 0, 1)[:, None]; col[:, :3] = col[:, :3] * (1 - k) + np.asarray(c) * (.5 + .5 * occ[:, None]) * k; col[:, 3] = col[:, 3] * (1 - k[:, 0]) + tint * k[:, 0]
+        if rough is not None: ro[:, 0] = ro[:, 0] * (1 - k[:, 0]) + rough * k[:, 0]
+        if flat: nm[:] = nm * (1 - k * flat) + np.array([0, 0, 1.]) * k * flat
+    def patch(d, on, c, band=.013, dirt=.40, wander=.0020):
+        e = d + F * wander; col[:, :3] *= (1 - on * (1 - ss(.0, .0065, abs(e - .002))) * .30)[:, None]
+        put(on * (1 - ss(-.0009, .0009, e)), lin(c) * (1 - .10 * H + .08 * B + .10 * C + .06 * G)[:, None]); k = ss(-band, -.0055, e) * (1 - ss(-.0036, -.0014, e)); put(on * k * np.clip(.72 + .8 * D, .1, 1) * dirt, lin('#7f7b80')); put(on * (1 - ss(.0002, .0018, (abs(e + .0006) - .0002) / fw)) * .62, lin('#e9e6ea'))
+    fw = np.clip(n[:, 2] * 1.5, .25, 1.)   # seen from the side the edge would smear, so it gets thinner there
+    yc = .235; ry = np.where(y > yc, .150, .150); q = ((ax / .104) ** 2.5 + (abs(y - yc) / ry) ** 2.5) ** (1 / 2.5); patch((q - 1) * .10, (z > .0) * (y < .455), '#9f9ba0')
+    x = x / PH; ax = ax / PH; z = z / PH; y = .475 + (y - .475) / PH; hd = p[:, 1] > .470; h = hd * (z > -.02)
+    up = (((ax / .1260) ** 3.2 + (abs(y - .6400) / .0760) ** 3.2) ** (1 / 3.2) - 1) * .08; lo = (((ax / .1090) ** 2.2 + (abs(y - .5410) / .0600) ** 2.2) ** (1 / 2.2) - 1) * .07; k = .010; m = np.clip(.5 + .5 * (lo - up) / k, 0, 1); patch(lo * (1 - m) + up * m - k * m * (1 - m) + .8 * np.clip(.036 - z, 0, .08), h, '#9d9a9f')
+    X0, Y0, Z0 = PEAR; u = ((ax - X0) * .883 - (z - Z0) * .469) / EK; v = (y - Y0) / EK; fc = hd * (ax > .1440) * (abs(v) < .1) * ss(.10, .32, np.sign(x) * n[:, 0] * .469 + n[:, 2] * .883); eq = np.hypot((u - .1 * v) / .0535, (v + .1 * u) / .0645); patch((eq - 1) * .058 * EK, fc, '#aaa5a9', .013, .6)
+    put(fc * np.exp(-((eq - .60 - .05 * F) / .13) ** 2) * ss(-.045, .02, v + u * .6) * .5, lin('#7d747c'))
+    f = h * (z > .05); aa = lambda d, w=.0007: 1 - ss(-w, w, d); E = PUP; ed = ((abs((ax - E['px']) / E['w']) ** 2.5 + abs((y - E['py']) / E['h']) ** 2.5) ** .4 - 1) * .039
+    put(f * (1 - ss(.0005, .011, ed)) * .18, lin('#7d767f')); put(f * aa(ed), lin('#f0eef0') * (1 - .22 * ss(.35, 1., (y - E['py']) / E['h']))[:, None], 0, .5, 1.)     # a soft hollow, then the white. The black pupil is drawn live, so it can look at you
+    put(f * aa(np.hypot((ax - .0180) / 1.1, (y - .5450)) - .0052), lin('#1c181c'), 0, .9, 1.); sm = .5160 + 5.5 * ax ** 2; put(f * aa(np.maximum(abs(y - sm) - .0021 * (1 - .75 * ax / .034), ax - .034), .0008), lin('#2a2229'), 0, .9, 1.)
+    # the hat: red felt with soft creases and a dark fold where it meets the edge, and a creamy, tufty white edge and ball
+    w, r, ball = hat_d(x, y, z); r = np.where(y > .706, r, 9.); on = hd * (np.minimum(w, r) < .0075) * (y > .672); wh = on * ss(.0022, -.0022, w - r); cr = np.sin(y * 150 + x * 60 + F * 3.) * .5 + .5
+    put(on * 1., lin('#a3172a') * (.80 + .22 * B + .16 * C - .16 * H + .12 * cr)[:, None], 0, .9); put(on * (1 - wh) * (1 - ss(.0, .022, w)) * .55, lin('#4d0710'), 0, .9)
+    put(wh, np.where(ball[:, None], lin('#b99a8c'), lin('#cdb5a0')) * (.93 + .20 * C - .16 * H + .14 * B + .06 * D)[:, None], 0, .96); put(wh * ss(.45, .95, H) * .22, lin('#8f7f66'), 0, .96); put(on * (1 - ss(.0, .0035, abs(w - r))) * .45, lin('#5a1a16'), 0, .96)
 
 HS = 1.34   # how big the hands are; the same number is in web/js/grip.js
 
@@ -89,28 +127,44 @@ def ape():
     m = Model('ape'); m.paint = ape_paint
     m.mat('fur', '#dadada', '#e6e6e6', 7, .0001, 150, 170, .96, mask=1); m.mat('soft', '#dcdcdc', '#e6e6e6', 7, .00003, 150, 95, .92, mask=1)
     m.bone('root', (0, .2, 0)); m.bone('chest', (0, .33, 0), 'root'); m.bone('head', (0, .475, 0), 'chest'); m.bone('jaw', (0, .545, .03), 'head')
-    m.bone('uarmL', (.155, .414, 0), 'chest', True); m.bone('larmL', (.445, .413, -.006), 'uarmL', True); m.bone('handL', (.75, .41, 0), 'larmL', True)
+    m.bone('uarmL', (.142, .396, 0), 'chest', True); m.bone('larmL', (.445, .413, -.006), 'uarmL', True); m.bone('handL', (.75, .41, 0), 'larmL', True)
     hbone, hell, hchain = big_hand(m, (.75, .41, 0))
     for n, z in (('f1', .0175), ('f2', -.0175)): hbone(n + 'aL', (.817, .412, z), 'handL', True); hbone(n + 'bL', (.869, .413, z * 1.28), n + 'aL', True)
     hbone('taL', (.779, .405, .026), 'handL', True); hbone('tbL', (.798, .4, .054), 'taL', True)
-    # measured from pictures, in head widths: body 1.2 wide and 1.4 high, belly patch .85, arms .55 thick all the way down
-    m.ell((0, .345, -.008), (.156, .12, .138), 'fur', 'chest'); m.ell((0, .245, -.004), (.165, .15, .15), 'fur', 'root', .07); m.tor((0, .142, -.002), .086, .078, 'fur', 'root', .055); m.ell((0, .1, -.002), (.1, .034, .092), 'fur', 'root', .045); m.ell((0, .24, .036), (.132, .13, .126), 'soft', 'root', .05)
-    m.ell((.075, .425, -.018), (.105, .055, .082), 'fur', 'chest', .06, rot=(0, 0, -18), mir=True); m.ell((0, .452, -.03), (.07, .06, .07), 'fur', 'chest', .04)
-    # arms: the shoulder runs straight on into one even, thick sleeve; no knob at the elbow
-    m.ell((.148, .412, -.004), (.08, .074, .076), 'fur', 'chest', .055, mir=True)
-    m.chain([(.155, .414, 0), (.445, .413, -.006)], [.07, .0625], 'fur', 'uarmL', .012, True)   # one straight piece each: every extra joint in a blended chain swells into a ring
-    m.chain([(.445, .413, -.006), (.74, .41, 0)], [.0625, .05], 'fur', 'larmL', .006, True)
+    # measured from pictures: the body is exactly as tall as the head and only a touch wider, flat at the seat; the shoulders fall away right under the chin
+    m.ell((0, .215, -.004), (.179, .135, .150), 'fur', 'root'); m.ell((0, .128, -.002), (.150, .078, .130), 'fur', 'root', .10); m.ell((0, .338, -.008), (.160, .116, .134), 'fur', 'chest', .06)
+    m.ell((.078, .392, -.014), (.088, .066, .080), 'fur', 'chest', .05, rot=(0, 0, -22), mir=True); m.ell((0, .448, -.026), (.074, .058, .070), 'fur', 'chest', .04)
+    # arms: one straight sleeve, running in evenly from the shoulder to the wrist. No swelling anywhere
+    m.ell((.140, .394, -.004), (.072, .072, .070), 'fur', 'chest', .04, mir=True)
+    m.chain([(.142, .396, 0), (.445, .413, -.006)], [.0740, .0640], 'fur', 'uarmL', .006, True)
+    m.chain([(.445, .413, -.006), (.745, .41, 0)], [.0640, .0500], 'fur', 'larmL', .0015, True)
     # the hand is as wide as the sleeve it comes out of
-    hell((.787, .41, .001), (.045, .027, .039), 'fur', 'handL', .012, mir=True); hell((.755, .4095, 0), (.034, .033, .04), 'fur', 'handL', .012, mir=True)
-    for f, z, a in (('f1', .0185, .0062), ('f2', -.0185, -.0062)): hchain([(.805, .411, z), (.841, .413, z + a * .55), (.869, .413, z + a)], [.0205, .019, .0172], 'fur', f + 'aL', .011, True); hchain([(.869, .413, z + a), (.892, .4115, z + a * 1.25), (.909, .4085, z + a * 1.4)], [.0172, .0146, .01], 'fur', f + 'bL', .01, True)
-    hchain([(.777, .405, .018), (.789, .402, .038), (.798, .4, .054)], [.0205, .018, .016], 'fur', 'taL', .014, True); hchain([(.798, .4, .054), (.806, .3975, .069), (.812, .395, .079)], [.016, .0133, .0095], 'fur', 'tbL', .01, True)
-    # head: a ball, widest at the eyes, running in to a narrower round chin; big cupped ears level with the eyes
-    m.ell((0, .624, -.014), (.150, .140, .150), 'fur', 'head', .012); m.ell((0, .556, .002), (.117, .080, .118), 'fur', 'head', .04); m.ell((0, .546, .036), (.100, .072, .096), 'soft', 'head', .035); m.ell((0, .505, .028), (.074, .033, .070), 'soft', 'jaw', .03)
-    X0, Y0, Z0 = EAR; m.ell((X0, Y0, Z0), (.0615, .0735, .021), 'soft', 'head', .008, rot=(0, 28, -9), mir=True); m.ell((X0 + .012, Y0, Z0 + .0215), (.043, .056, .0135), 'soft', 'head', .008, rot=(0, 28, -9), mir=True, cut=True)
-    return m, dict(edge=.06, voxel=.0038, tris=4600, tex=2048, tau=.014, ao=.7)
+    hell((.787, .41, .001), (.045, .027, .039), 'fur', 'handL', .012, mir=True); hell((.755, .4095, 0), (.034, .028, .034), 'fur', 'handL', .012, mir=True)
+    for f, z, a in (('f1', .0185, .0062), ('f2', -.0185, -.0062)): hchain([(.805, .411, z), (.869, .413, z + a)], [.0192, .0157], 'fur', f + 'aL', .011, True); hchain([(.869, .413, z + a), (.898, .4115, z + a * 1.35), (.922, .4080, z + a * 1.6)], [.0155, .0136, .0104], 'fur', f + 'bL', .0015, True)
+    hchain([(.777, .405, .018), (.789, .402, .038), (.798, .4, .054)], [.0190, .0165, .0145], 'fur', 'taL', .014, True); hchain([(.798, .4, .054), (.807, .3975, .072), (.814, .395, .085)], [.0148, .0130, .0100], 'fur', 'tbL', .0015, True)
+    # head: as round as a ball, with a wide round chin; big cupped ears level with the eyes
+    m.ell((0, .643, -.012), (.1500, .149, .150), 'fur', 'head', .012); m.ell((0, .590, .002), (.136, .100, .128), 'fur', 'head', .045); m.ell((0, .560, .034), (.118, .078, .101), 'soft', 'head', .035); m.ell((0, .518, .026), (.090, .035, .075), 'soft', 'jaw', .03)
+    X0, Y0, Z0 = EAR; m.ell((X0, Y0, Z0), (.0615 * EK, .0735 * EK, .018), 'soft', 'head', .008, rot=(0, 28, -9), mir=True); m.ell((X0 + .012 * EK, Y0, Z0 + .0175), (.043 * EK, .056 * EK, .0105), 'soft', 'head', .008, rot=(0, 28, -9), mir=True, cut=True)
+    return m, dict(edge=.068, voxel=.0036, tris=4200, tex=2048, tau=.014, wrist=(.745, .075), ao=.7)
+
+def pup():
+    """The little one who lives under the glass: the player's bones, a big round head, a small chubby body and short fat arms."""
+    m = Model('pup'); m.paint = pup_paint; base, _ = ape(); m.mat('fur', '#dadada', '#e6e6e6', 7, .0001, 150, 170, .96, mask=1); m.mat('soft', '#dcdcdc', '#e6e6e6', 7, .00003, 150, 95, .92, mask=1)
+    m.B = base.B; m.bi = base.bi; hbone, hell, hchain = big_hand(m, (.75, .41, 0)); g = lambda q: (q[0] * PH, .475 + (q[1] - .475) * PH, q[2] * PH)
+    m.ell((0, .205, -.002), (.150, .130, .136), 'fur', 'root'); m.ell((0, .130, 0), (.130, .080, .118), 'fur', 'root', .08); m.ell((0, .325, -.004), (.136, .112, .120), 'fur', 'chest', .06); m.ell((.070, .386, -.010), (.084, .064, .076), 'fur', 'chest', .05, rot=(0, 0, -22), mir=True); m.ell((0, .448, -.022), (.078, .058, .072), 'fur', 'chest', .04)
+    m.ell((.138, .392, -.004), (.076, .076, .074), 'fur', 'chest', .04, mir=True); m.chain([(.142, .394, 0), (.445, .413, -.006)], [.0790, .0720], 'fur', 'uarmL', .006, True); m.chain([(.445, .413, -.006), (.745, .41, 0)], [.0720, .0520], 'fur', 'larmL', .0015, True)
+    hell((.787, .41, .001), (.045, .028, .039), 'fur', 'handL', .012, mir=True); hell((.755, .4095, 0), (.035, .030, .035), 'fur', 'handL', .012, mir=True)
+    for f, z, a in (('f1', .0185, .0062), ('f2', -.0185, -.0062)): hchain([(.805, .411, z), (.869, .413, z + a)], [.0205, .0175], 'fur', f + 'aL', .011, True); hchain([(.869, .413, z + a), (.892, .4115, z + a * 1.35), (.908, .4080, z + a * 1.6)], [.0175, .0160, .0135], 'fur', f + 'bL', .0015, True)
+    hchain([(.777, .405, .018), (.789, .402, .038), (.798, .4, .054)], [.0200, .0178, .0160], 'fur', 'taL', .014, True); hchain([(.798, .4, .054), (.805, .3975, .068), (.810, .395, .077)], [.0160, .0148, .0125], 'fur', 'tbL', .0015, True)
+    hd = lambda c, r, *a, **k: m.ell(g(c), tuple(v * PH for v in r), *a, **k)
+    hd((0, .643, -.012), (.1500, .146, .146), 'fur', 'head', .012); hd((0, .590, .002), (.138, .098, .128), 'fur', 'head', .045); hd((0, .558, .032), (.112, .072, .096), 'soft', 'head', .035); hd((0, .530, .066), (.056, .034, .064), 'soft', 'head', .035); hd((0, .518, .024), (.086, .035, .072), 'soft', 'jaw', .03)
+    X0, Y0, Z0 = PEAR; hd((X0, Y0, Z0), (.0615 * EK, .0735 * EK, .019), 'soft', 'head', .008, rot=(0, 28, -9), mir=True); hd((X0 + .012 * EK, Y0, Z0 + .0175), (.043 * EK, .056 * EK, .0105), 'soft', 'head', .008, rot=(0, 28, -9), mir=True, cut=True)
+    for a, b in zip(HAT_BRIM, HAT_BRIM[1:]): m.cap(g(a), g(b), BRIM_R * PH, BRIM_R * PH, 'soft', 'head', .002)
+    m.chain([g(q[:3]) for q in HAT], [q[3] * PH for q in HAT], 'soft', 'head', .002); hd(POM[:3], (POM[3],) * 3, 'soft', 'head', .003)
+    return m, dict(edge=.07, voxel=.0044, tris=3400, tex=1024, tau=.014, wrist=(.745, .075), ao=.6)
 
 def arm_paint(p, n, col, nm, ro, occ):
-    P = np.ascontiguousarray(p, dtype=np.float64); H, B, G, C = fur_noise(P * .72).T; col[:, :3] = (np.clip(.60 * (1.03 - .14 * H + .09 * B + .21 * C + .08 * G - .08 * np.clip((-.05 - C) / .25, 0, 1)), .1, 1.) * (.45 + .55 * occ))[:, None]; col[:, 3] = 1; ro[:, 0] = .96
+    P = np.ascontiguousarray(p, dtype=np.float64); H, B, G, C = fur_noise(P * 1.15).T; col[:, :3] = (np.clip(.60 * (1.05 - .22 * H + .10 * B + .30 * C + .17 * G - .13 * np.clip((-.05 - C) / .25, 0, 1)), .1, 1.) * (.45 + .55 * occ))[:, None]; col[:, 3] = 1; ro[:, 0] = .96
 
 def arm():
     """First-person right arm. Wrist at the origin, fingers +Z, thumb +X, palm -Y. The left one is mirrored at load. Same sleeve and same slim hand as the body everybody else sees."""
@@ -119,14 +173,14 @@ def arm():
     B = m.bone; B('uarm', (0, 0, -.66)); B('larm', (0, 0, -.33), 'uarm'); B('hand', (0, 0, 0), 'larm')
     B, hell, hchain = big_hand(m, (0, 0, 0))
     B('f1a', (.021, .003, .083), 'hand'); B('f1b', (.0265, .004, .144), 'f1a'); B('f2a', (-.021, .003, .081), 'hand'); B('f2b', (-.0265, .004, .14), 'f2a'); B('ta', (.032, -.006, .032), 'hand'); B('tb', (.065, -.012, .055), 'ta')
-    m.chain([(0, 0, -.74), (0, 0, -.33)], [.07, .0625], 'fur', 'uarm', .012)
-    m.chain([(0, 0, -.33), (0, 0, -.012)], [.0625, .05], 'fur', 'larm', .006)
-    hell((0, 0, .046), (.0445, .03, .05), 'fur', 'hand', .012); hell((0, 0, .008), (.041, .035, .04), 'fur', 'hand', .012)
+    m.chain([(0, 0, -.74), (0, 0, -.33)], [.0740, .0640], 'fur', 'uarm', .006)
+    m.chain([(0, 0, -.33), (0, 0, -.008)], [.0640, .0500], 'fur', 'larm', .0015)
+    hell((0, 0, .046), (.0445, .03, .05), 'fur', 'hand', .012); hell((0, 0, .008), (.035, .029, .036), 'fur', 'hand', .012)
     for s, b, k in ((1, 'f1', 1.), (-1, 'f2', .97)):
         x = lambda v: s * v; z = lambda v: .07 + (v - .07) * k
-        hchain([(x(.0195), .002, .07), (x(.0235), .0045, z(.112)), (x(.0265), .004, z(.144))], [.0222, .0205, .0186], 'fur', b + 'a', .012); hchain([(x(.0265), .004, z(.144)), (x(.028), .002, z(.171)), (x(.029), -.0015, z(.191))], [.0186, .0156, .0105], 'fur', b + 'b', .01)
-    hchain([(.022, -.006, .03), (.046, -.0095, .044), (.065, -.012, .055)], [.022, .0193, .0174], 'fur', 'ta', .016); hchain([(.065, -.012, .055), (.083, -.015, .064), (.095, -.018, .071)], [.0174, .0143, .01], 'fur', 'tb', .01)
-    return m, dict(edge=.07, voxel=.0028, tris=2800, tex=1024, tau=.01, ao=.4)
+        hchain([(x(.0195), .002, .07), (x(.0265), .004, z(.144))], [.0207, .0170], 'fur', b + 'a', .012); hchain([(x(.0265), .004, z(.144)), (x(.0285), .002, z(.176)), (x(.030), -.0015, z(.204))], [.0168, .0147, .0112], 'fur', b + 'b', .0015)
+    hchain([(.022, -.006, .03), (.046, -.0095, .044), (.065, -.012, .055)], [.0205, .0178, .0157], 'fur', 'ta', .016); hchain([(.065, -.012, .055), (.085, -.015, .065), (.101, -.018, .0745)], [.0160, .0141, .0108], 'fur', 'tb', .0015)
+    return m, dict(edge=.08, voxel=.0028, tris=2800, tex=1024, tau=.01, ao=.4)
 
 def metals(m):
     m.mat('steel', '#2c3032', '#8d9496', 5, .0016, 26, 10, .32); m.mat('rust', '#3a1a0c', '#8a4a22', 3, .003, 24, 9, .75); m.mat('wood', '#5a3a1e', '#b98a52', 4, .003, 24, 9, .6); m.mat('needle', '#7d8486', '#dfe6e8', 5, .0004, 60, 20, .14)

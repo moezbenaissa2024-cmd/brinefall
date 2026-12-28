@@ -2,7 +2,7 @@
 import sys, os, glob, subprocess, numpy as np
 from scipy.io import wavfile
 from scipy.signal import resample_poly, butter, sosfilt
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'audio'); R = 48000; n = 0
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'web', 'seamrip', 'audio'); R = 48000; n = 0
 for tag, onsets in (('V_22P', (670, 5500)), ('V_27P', (800, 6210)), ('B_24P', (1300, 6730))):
     r, a = wavfile.read(glob.glob(sys.argv[1] + f'/*{tag}.wav')[0]); a = a.astype(float); a = resample_poly(a.mean(1), R, r); a /= abs(a).max()
     for o in onsets:

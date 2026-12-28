@@ -4,9 +4,9 @@
 import { Rip } from './rip.js';
 import { THREE, V3, Rig, look, rand, clamp, damp, snd, ray, pushOut, sweep, probe, ears } from './engine.js';
 const t1 = V3(), t2 = V3(), t3 = V3(), UP = V3(0, 1, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), M = new THREE.Matrix4();
-const HAND = .05, HEAD = .15, STAND = .8, REACH = 1.35, SLIP1 = .001, SLIP2 = .03, VLIMIT = .3, VMAX = 6.5, JUMP = 1.1, HIST = .1;
-export const APK = 1.25; // a player ape is this much bigger than the person playing it: longer arms, bigger hands, higher eyes
-export const EYE = 1.1;
+const HAND = .05, HEAD = .15, STAND = .56, REACH = 1.35, SLIP1 = .001, SLIP2 = .03, VLIMIT = .3, VMAX = 6.5, JUMP = 1.35, HIST = .1;
+export const APK = 1.06; // a player ape is this much bigger than the person playing it: longer arms, bigger hands, higher eyes
+export const EYE = .92; // STAND: how low the head can get. Low enough that your arms always reach the floor, sitting or standing
 import { GRIP, HS, close, place } from './grip.js';
 const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI, 0));
 export class Player {
@@ -17,7 +17,7 @@ export class Player {
     this.hands = [0, 1].map(i => {
       const g = new THREE.Group(); scene.add(g); const c = renderer.xr.getController(i), gr = renderer.xr.getControllerGrip(i); this.rig.add(c, gr);
       const h = { s: i ? 1 : -1, g, c, gr, p: V3(), n: V3(0, 1, 0), touch: false, was: false, src: null, tip: V3(), q: new THREE.Quaternion(), flat: 0, curl: [0, 0, 0], fresh: true, arms: {} };
-      for (const f of ['ape', 'buttons', 'violet']) { h.arms[f] = {}; for (const s of [-1, 1]) { const r = new Rig(({ ape: 'arm', buttons: 'barm', violet: 'varm' })[f] + (s < 0 ? 'L' : '')); r.root.visible = false; g.add(r.root); r.u.uGlow.value = .5; h.arms[f][s] = r; } }
+      for (const f of ['ape', 'buttons', 'violet']) this.armFor(h, f);
       c.addEventListener('connected', e => { if (e.data.hand || e.data.targetRayMode === 'gaze') return; h.src = e.data; h.s = e.data.handedness === 'left' ? -1 : 1; h.fresh = true; }); c.addEventListener('disconnected', () => { h.src = null; }); return h;
     });
     this.rip = new Rip(this, true); this.hist = []; this.lastHead = V3();
@@ -26,7 +26,8 @@ export class Player {
   setColor(c) { this.color = new THREE.Color(c); this.tint(); }
   tint() { for (const h of this.hands) for (const s of [-1, 1]) h.arms.ape[s].u.uTint.value.copy(this.color); }
   blood(v) { this.soak = v; for (const h of this.hands) for (const f in h.arms) for (const s of [-1, 1]) { const u = h.arms[f][s].u; u.uBlood.value = v; u.uSoak.value.set(0, 0, .05); } }
-  setForm(f) { this.form = f; this.k = f !== 'ape' ? 1.6 : APK; this.rig.scale.setScalar(this.vr ? this.k : 1); for (const h of this.hands) h.fresh = true; }
+  armFor(h, f) { if (h.arms[f]) return; h.arms[f] = {}; for (const s of [-1, 1]) { const r = new Rig((({ ape: 'arm', buttons: 'barm', violet: 'varm' })[f] || 'arm_' + f) + (s < 0 ? 'L' : '')); r.root.visible = false; r.root.traverse(o => o.frustumCulled = false); h.g.add(r.root); r.u.uGlow.value = .5; h.arms[f][s] = r; } }
+  setForm(f) { this.form = f; for (const h of this.hands) this.armFor(h, f); this.k = f !== 'ape' ? 1.8 : APK; this.rig.scale.setScalar(this.vr ? this.k : 1); for (const h of this.hands) h.fresh = true; }
   get gaze() { return eu.setFromQuaternion(this.camera.getWorldQuaternion(qa)).y + Math.PI; }
   get vr() { return this.renderer.xr.isPresenting; }
   get eye() { return this.form !== 'ape' ? 1.95 : EYE; }
@@ -50,7 +51,7 @@ export class Player {
     for (const h of this.hands) { if (!h.src) continue; h.tgt ??= V3(); const g = h.gr.visible ? h.gr : h.c; g.getWorldPosition(h.tgt); h.c.getWorldQuaternion(h.q); h.tgt.add(t1.set(0, 0, -.035 * this.k).applyQuaternion(h.q)); this.limit(h, long); }
   }
   limit(h) { const T = t1.subVectors(h.tgt, this.cam), R = REACH * this.k * this.armK; T.multiplyScalar(this.armK); if (T.length() > R) T.setLength(R); h.tgt.copy(this.cam).add(T); }
-  shift(d) { this.rig.position.add(d); this.cam.add(d); for (const h of this.hands) if (h.src) h.tgt.add(d); }
+  shift(d) { if (!this.cam) return; this.rig.position.add(d); this.cam.add(d); for (const h of this.hands) if (h.src) h.tgt.add(d); }
   stick(dt) {
     let turn = 0, x = 0, y = 0; for (const h of this.hands) { const a = h.src?.gamepad?.axes; if (!a || a.length < 4) continue; if (h.s > 0) turn = a[2]; else { x = a[2]; y = a[3]; } }
     let a = 0; if (this.smooth) { if (Math.abs(turn) > .2) a = -turn * dt * 2.6; } else if (Math.abs(turn) > .7) { if (!this.turned) { this.turned = true; a = -Math.sign(turn) * Math.PI / 6; } } else if (Math.abs(turn) < .4) this.turned = false;
@@ -63,11 +64,11 @@ export class Player {
     // 1. where does each hand end up, and how far must the body move to keep planted hands still
     const mv = V3(); let n = 0;
     for (const h of this.hands) { h.hit = false; if (!h.src) continue; const d = V3().subVectors(h.tgt, h.p).add(drop); if (sweep(z, h.p, R, d, SLIP1, end, nr)) { h.hit = true; h.n.copy(nr); mv.add(t1.subVectors(h.was ? h.p : end, h.tgt)); } if (h.hit || h.was) n++; }
-    if (n > 1) mv.multiplyScalar(.5); const any = this.hands.some(h => h.hit); if (any) mv.multiplyScalar(clamp(mv.length() / .007, .12, 1)); // resting on your hands: the small shake of a real arm no longer rocks the body
+    if (n > 1) mv.multiplyScalar(.5); const any = this.hands.some(h => h.hit); if (any) mv.multiplyScalar(clamp(mv.length() / .0022, .3, 1)); // only the tremble of a resting arm is held back; every real push counts in full
     if (any) this.vel.set(0, 0, 0); else { if (!Md.fly) this.vel.y -= 9.8 * (Md.grav ? .3 : 1) * dt; else { this.vel.set(sx, 0, sy).applyQuaternion(this.camera.getWorldQuaternion(qa)).multiplyScalar(7); } mv.copy(this.vel).multiplyScalar(dt); }
     // 2. move the body there without the head or chest ever entering a wall (this also covers leaning with your real head)
     const from = this.lastHead.clone(), want = this.cam.clone().add(mv), got = this.solveBody(z, from, want); this.shift(t1.subVectors(got, this.cam).clone()); this.head.copy(got); this.lastHead.copy(got); this.rig.updateMatrixWorld(true);
-    if (!any) { const g = t1.subVectors(got, this.cam0 ?? got); if (this.hitN) { const v = this.vel.dot(this.hitN); if (v < 0) { if (v < -3.2 && this.hitN.y > .5) snd.land(this.pos, clamp(-v / 7, .3, 1)); this.vel.addScaledVector(this.hitN, -v); } } if (this.ground) { const f = Math.exp(-4.5 * dt); this.vel.x *= f; this.vel.z *= f; } }
+    if (!any) { const g = t1.subVectors(got, this.cam0 ?? got); if (this.hitN) { const v = this.vel.dot(this.hitN); if (v < 0) { if (v < -3.2 && this.hitN.y > .5) snd.land(this.pos, clamp(-v / 7, .3, 1)); this.vel.addScaledVector(this.hitN, -v); } } if (this.ground) { const f = Math.exp(-2.2 * dt); this.vel.x *= f; this.vel.z *= f; } }
     // 3. settle the hands on whatever they are touching
     for (const h of this.hands) { if (!h.src) continue; const both = n > 1; if (sweep(z, h.p, R, V3().subVectors(h.tgt, h.p), both ? SLIP2 : SLIP1, end, nr)) { h.hit = true; h.n.copy(nr); if (z.bvh.closestPointToPoint(end, h.cp ??= {}, 0, R * 2)?.distance < R * .7) end.copy(h.p); } h.p.copy(end); }
     // 4. remember recent speed; a push that is still moving carries on after you let go
@@ -97,7 +98,7 @@ export class Player {
     const mon = this.form !== 'ape', quiet = K.ShiftLeft || K.ControlLeft, sp = (quiet ? 1.6 : mon ? 6 : 5.2) * (Md.speed ? 2 : 1) , s = Math.sin(this.yaw), c = Math.cos(this.yaw), wx = (x * c - y * s) * sp, wz = (-x * s - y * c) * sp;
     if (Md.fly || Md.noclip) { t1.set(x, 0, -y).applyEuler(eu.set(this.pitch, this.yaw, 0)).multiplyScalar(sp * 1.4); t1.y += ((K.Space ? 1 : 0) - (K.KeyC ? 1 : 0)) * 4; this.vel.lerp(t1, 1 - Math.exp(-8 * dt)); }
     else { const k = this.ground ? 9 : 2.4; this.vel.x = damp(this.vel.x, wx, k, dt); this.vel.z = damp(this.vel.z, wz, k, dt); this.vel.y -= 9.8 * (Md.grav ? .3 : 1) * dt; if (K.Space && this.ground) { this.vel.y = Md.jump ? 9.5 : 5; this.ground = false; snd.tap(this.pos, 1); } if (K.Space && this.wall && l > .2 && this.vel.y < 3.4) { this.vel.y = 3.4; this.climb = .2; } }
-    const n = Math.max(1, Math.ceil(this.vel.length() * dt / .1)); this.wall = false; const wasG = this.ground; this.ground = false; const nr = V3(), S = mon ? [[.3, .29], [.9, .3], [1.5, .3], [1.95, .22]] : [[.24, .23], [.6, .23], [EYE - .04, .19]];
+    const n = Math.max(1, Math.ceil(this.vel.length() * dt / .1)); this.wall = false; const wasG = this.ground; this.ground = false; const nr = V3(), S = mon ? [[.3, .29], [.9, .3], [1.5, .3], [1.95, .22]] : [[.24, .23], [.52, .22], [EYE - .04, .18]];
     for (let i = 0; i < n; i++) { this.pos.addScaledVector(this.vel, dt / n); if (Md.noclip) continue; for (const [h, r] of S) { t1.copy(this.pos).y += h; t2.copy(t1); if (pushOut(z, t1, r, nr)) { this.pos.add(t1.sub(t2)); if (nr.y > .55 && h < .35) { if (this.vel.y < -3) snd.land(this.pos, clamp(-this.vel.y / 8, .3, 1)); this.ground = true; if (this.vel.y < 0) this.vel.y = 0; } else if (nr.y < -.5) this.vel.y = Math.min(0, this.vel.y); else { this.wall = true; if (h < .35 && l > .2 && wasG && !this.up) this.stepUp(z, wx, wz, S); const v = this.vel.x * nr.x + this.vel.z * nr.z; if (v < 0) { this.vel.x -= nr.x * v; this.vel.z -= nr.z * v; } } } } if (this.block) { this.head.copy(this.pos).y += this.eye; t1.copy(this.head); this.block(this.head); this.pos.add(t2.subVectors(this.head, t1)); } }
     this.climb = Math.max(0, (this.climb || 0) - dt); const mvs = Math.hypot(this.vel.x, this.vel.z); this.ph += dt * (1.2 + mvs * 1.9); this.bob = damp(this.bob || 0, this.ground ? clamp(mvs / 5, 0, 1) : 0, 8, dt); this.syncFlat(dt);
   }

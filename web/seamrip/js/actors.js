@@ -4,7 +4,7 @@ import { THREE, V3, Rig, rand, pick, clamp, damp, snd, los, ray, findPath, gridL
 import { Rip } from './rip.js';
 const UP = V3(0, 1, 0), t1 = V3(), t2 = V3(), t3 = V3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler(), M4 = new THREE.Matrix4();
 const ang = a => Math.atan2(Math.sin(a), Math.cos(a));
-export const COLORS = { PLUM: 0x9e7694, CHERRY: 0xf01020, PINE: 0x14dc28, FROST: 0x12dcdc, SNOW: 0xf2f2f2, COAL: 0x3c3c44, GOLD: 0xffb820, GINGER: 0xf07020, MINT: 0x7fe0b8, ROSE: 0xff5aa8, NAVY: 0x1010e8, COCOA: 0x8a5030 };
+export const COLORS = { PLUM: 0x8c7183, CHERRY: 0xf01020, PINE: 0x14dc28, FROST: 0x12dcdc, SNOW: 0xf2f2f2, COAL: 0x3c3c44, GOLD: 0xffb820, GINGER: 0xf07020, MINT: 0x7fe0b8, ROSE: 0xff5aa8, NAVY: 0x1010e8, COCOA: 0x8a5030 };
 class Walker { // shared path following
   constructor(z) { this.zone = z; this.pos = V3(); this.vel = V3(); this.yaw = 0; this.path = []; this.rp = rand(.4); this.stuck = 0; }
   goto(p, dt, speed, turn = 7) { if (!p) return;
@@ -18,13 +18,13 @@ class Walker { // shared path following
 }
 
 /* ---------- apes ---------- */
-export const APE = 1.58, SIT = -.07, LOW = .075, TALL = (.626 + LOW) * APE; // SIT = where the seat of the body is, LOW = how far above the floor the arms carry the model's own zero, TALL = eye height then
+export const APE = 1.2, SIT = -.046, LOW = .075, TALL = (.639 + LOW) * APE; // SIT = where the seat of the body is, LOW = how far above the floor the arms carry the model's own zero, TALL = eye height then
 export class Ape extends Walker {
-  constructor(z, name, color) {
-    super(z); this.rig = new Rig('ape', APE); this.root = this.rig.root; this.name = name; this.setColor(color); this.hp = 100; this.alive = true; this.ph = rand(6); this.head = V3(); this.look = 0; this.hL = V3(); this.hR = V3(); this.aim = null; this.punch = 0; this.think = 0; this.goal = null; this.off = rand(60); this.form = 'ape'; this.inn = true; this.rip = new Rip(this);
+  constructor(z, name, color, kind = 'ape') {
+    super(z); this.rig = new Rig(kind, APE); this.root = this.rig.root; this.name = name; this.setColor(color); this.hp = 100; this.alive = true; this.ph = rand(6); this.head = V3(); this.look = 0; this.hL = V3(); this.hR = V3(); this.aim = null; this.punch = 0; this.think = 0; this.goal = null; this.off = rand(60); this.form = 'ape'; this.inn = true; this.rip = new Rip(this);
   }
   setColor(c) { this.color = new THREE.Color(c); this.rig.u.uTint.value.copy(this.color); }
-  setForm(f) { if (f === this.form) return; this.form = f; if (this.mon) { this.mon.root.removeFromParent(); this.mon = null; } if (f !== 'ape') { this.mon = new Monster(this.zone, f, this.pos); this.root.parent?.add(this.mon.root); } }
+  setForm(f) { if (f === this.form) return; this.form = f; if (this.mon) { this.mon.root.removeFromParent(); this.mon = null; } if (f !== 'ape') { this.mon = new Monster(this.zone, f, this.pos, 1); this.mon.root.traverse(o => o.frustumCulled = false); this.root.parent?.add(this.mon.root); } }
   blood(v, p) { this.rig.u.uBlood.value = Math.min(1, v); if (p) this.rig.u.uSoak.value.set(...p); }
   wound(gore, cut) { // dead in the chair with the face still on: a hole through the forehead, or an open throat
     if (this.corpse) return; this.corpse = true; this.slump = .001; this.blood(.72, cut ? [0, .46, .08] : [0, .7, .0]); const L = this.hurtM = [], put = (g, m, x, y, z, sx, sy, sz, rx = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.x = rx; this.rig.b.head.add(o); L.push(o); return o; };
@@ -39,26 +39,36 @@ export class Ape extends Walker {
   }
   anim(dt) { // no legs: two long arms carry the body
     const r = this.rig, b = r.b, sp = Math.hypot(this.vel.x, this.vel.z), run = clamp(sp / 4.5, 0, 1), W = this.pose, sit = this.seat;
-    this.speak(dt); if (this.mon) { const m = this.mon; m.say = this.mo; m.zone = this.zone; m.pos.set(this.pos.x, 0, this.pos.z); m.lift = Math.max(0, this.pos.y); m.vel.copy(this.vel); m.yaw = this.yaw; m.tgt = null; m.state = this.speedy ? 'chase' : 'roam'; m.hands = W && !W.free ? W : null; m.t += dt; m.anim(dt); this.root.visible = false; this.head.set(this.pos.x, this.pos.y + 1.95, this.pos.z); return; }
+    this.speak(dt); if (this.mode === 2 && this.alive) return this.rag(dt); if (this.mon) { const m = this.mon; m.say = this.mo; m.zone = this.zone; m.pos.set(this.pos.x, 0, this.pos.z); m.lift = Math.max(0, this.pos.y); m.vel.copy(this.vel); m.yaw = this.yaw; m.tgt = null; m.state = this.speedy ? 'chase' : 'roam'; m.hands = W && !W.free ? W : null; m.t += dt; m.anim(dt); this.root.visible = false; this.head.set(this.pos.x, this.pos.y + 1.95, this.pos.z); return; }
     this.ph += dt * (1.5 + sp * 1.75); const s = Math.sin(this.ph), T = performance.now() / 1000 + this.off, br = Math.sin(T * 1.7);
-    let y = this.pos.y + LOW * APE, bob = 0; /* the body glides level: only the arms work */ if (W) { y = W.H.y - .626 * APE; bob = 0; } if (sit) { y = sit.y + .02 + SIT * APE; bob = 0; } else if (W && this.sitAt) y = clamp(y, this.sitAt.y + .02 + SIT * APE, this.sitAt.y + .16 + SIT * APE);
-    const tuck = W ? clamp((-y - .05) / APE, 0, .12) : 0; /* low to the ground the belly tucks up instead of sinking in */ const fw = sit || this.sitAt ? .045 : 0; this.root.position.set(this.pos.x + Math.sin(this.yaw) * fw, y, this.pos.z + Math.cos(this.yaw) * fw); this.root.rotation.y = this.yaw; b.root.position.y = b.root.userData.r.y + bob + tuck; b.chest.position.y = b.chest.userData.r.y - tuck;
+    let y = this.pos.y + LOW * APE, bob = 0; /* the body glides level: only the arms work */ if (W) { y = W.H.y - .639 * APE; bob = 0; } if (sit) { y = sit.y + .02 + SIT * APE; bob = 0; } else if (W && this.sitAt) y = clamp(y, this.sitAt.y + .02 + SIT * APE, this.sitAt.y + .16 + SIT * APE);
+    const tuck = W ? clamp((-y - .05) / APE, 0, .15) : 0; /* low to the ground the belly tucks up instead of sinking in */ const fw = sit || this.sitAt ? .045 : 0; this.root.position.set(this.pos.x + Math.sin(this.yaw) * fw, y, this.pos.z + Math.cos(this.yaw) * fw); this.root.rotation.y = this.yaw; b.root.position.y = b.root.userData.r.y + bob + tuck; b.chest.position.y = b.chest.userData.r.y - tuck;
     const lean = W || sit ? 0 : run * .42, sl = this.slump ? (this.slump = Math.min(1, this.slump + dt * 1.6), this.slump * this.slump) : 0; b.root.rotation.set(lean - sl * .14, 0, 0); b.chest.rotation.set(lean * .3 - sl * .16, sit && this.lookY && !sl ? this.lookY * .3 : 0, sl * .12);
-    let hy = this.lookY || 0, hp = -lean * 1.2 + Math.sin(T * .7) * .05; if (W) { hy = clamp(ang(W.y - this.yaw), -1.3, 1.3); hp = -W.p; } this.hy = damp(this.hy || 0, hy, 12, dt); if (sl) b.head.rotation.set(sl * .02, this.hy * (1 - sl), sl * .5, 'YXZ'); else b.head.rotation.set(hp, this.hy, W ? 0 : Math.sin(T * .5) * .04, 'YXZ'); b.jaw.rotation.x = damp(b.jaw.rotation.x, sl ? .5 : this.yell > 0 ? .55 : .02 * br + this.mo * .22, 26, dt); if (this.yell > 0) this.yell -= dt;
+    let hy = this.lookY || 0, hp = -lean * 1.2 + Math.sin(T * .7) * .05; if (W) { hy = clamp(ang(W.y - this.yaw), -1.3, 1.3); hp = -W.p; } this.hy = damp(this.hy || 0, hy, 12, dt); if (sl) b.head.rotation.set(sl * .02, this.hy * (1 - sl), sl * .5, 'YXZ'); else b.head.rotation.set(hp + (this.nodX || 0), this.hy, W ? 0 : Math.sin(T * .5) * .04 + (this.rollZ || 0), 'YXZ'); b.jaw.rotation.x = damp(b.jaw.rotation.x, sl ? .5 : this.yell > 0 ? .55 : .02 * br + this.mo * .22, 26, dt); if (this.yell > 0) this.yell -= dt;
     for (const [S, k] of [['L', 1], ['R', -1]]) {
       const p = this.ph + (k > 0 ? 0 : 1.25), st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * run, h = S === 'L' ? this.hL : this.hR; let hq = null;
       t1.set(k * (.36 + .04 * run), .043 - LOW + lift * .24, .1 + st * .3 * run); let flat = 1; if (sit) { t1.set(k * .2 + Math.sin(T * .6 + k) * .015, .3, .36 + Math.sin(T * .43 + k) * .02); if (this.fear) { t1.set(k * .16, .48 + .01 * Math.sin(T * 23), .28); flat = -.5; } }
+      if (this.reach?.[S]) { t1.copy(this.reach[S]); flat = this.reach.f; const o = this.reach.palm; if (o) { t2.set(0, 1, 0).addScaledVector(o, -o.y).normalize(); t3.copy(o).negate(); hq = qb.setFromRotationMatrix(M4.makeBasis(V3().crossVectors(t3, t2), t3, t2)).multiply(qa.setFromAxisAngle(UP, k * -1.5708)); } } // palm flat against something, fingers up
       if (this.hung) { t1.set(k * (.4 + .06 * Math.sin(T * 9 + k)), .46 + .13 * Math.sin(T * 11 + k * 2), .16 + .1 * Math.sin(T * 13 + k)); flat = -.3; } // held up in the air, thrashing
       if (this.aim && S === 'R' && (!W || W.free)) { t1.copy(this.aim).sub(this.root.position).applyAxisAngle(UP, -this.yaw).divideScalar(APE); t2.set(-.1, .43, .02); t1.sub(t2).normalize(); t3.copy(t1); hq = qb.setFromUnitVectors(t2.set(-1, 0, 0), t3); hq.multiply(qa.setFromAxisAngle(t2.set(1, 0, 0), 1.4)); t1.multiplyScalar(.44).add(t2.set(-.1, .43, .02)); }
       if (this.hugs) t1.set(k * .13, .5 + Math.sin(T * 31 + k) * .008, .46); if (this.punch > 0 && S === 'R') t1.set(-.08, .44, .5 * Math.sin(this.punch / .3 * 3.14) + .1);
       const hold = this.rip.o, mine = o => hold[o] === 1; if ((S === 'R' && (mine('L') || (mine('H') && hold.by === 'R'))) || (S === 'L' && (mine('R') || (mine('H') && hold.by === 'L')))) { if (mine('H')) t1.set(k * .1, .62, .2); else t1.set(k * .17, .43, .33); flat = 1; hq = null; } if (sl) t1.set(k * (.2 + .13 * sl), .3 * (1 - sl) - .03 * sl, .36 * (1 - sl) + .03);
       if (W && !W.free && !sl) { t1.copy(W[S]).sub(this.root.position).applyAxisAngle(UP, -this.yaw).divideScalar(APE); if (W['q' + S]) hq = qb.setFromAxisAngle(UP, -this.yaw).multiply(W['q' + S]).multiply(qa.setFromAxisAngle(UP, k * -1.5708)); }
-      h.lerp(t1, 1 - Math.exp(-(W && !W.free ? 40 : 22) * dt)); const q = r.ik('uarm' + S, 'larm' + S, 'hand' + S, h, this.sitAt && !sl ? t3.set(k * .3, -.8, -.35) : t3.set(k * (.8 - .5 * clamp((h.y - .12) / .3, 0, 1)), .15 - 1.3 * clamp((h.y - .12) / .3, 0, 1), -.7 + .45 * clamp((h.y - .12) / .3, 0, 1))); /* at the table elbows hang down, out of the neighbours */
+      h.lerp(t1, 1 - Math.exp(-(W && !W.free ? 40 : 22) * dt)); const q = r.ik('uarm' + S, 'larm' + S, 'hand' + S, h, this.sitAt && !sl ? t3.set(k * .3, -.8, -.35) : t3.set(k * (.42 - .2 * clamp((h.y - .12) / .3, 0, 1)), -.25 - .9 * clamp((h.y - .12) / .3, 0, 1), -.8 + .5 * clamp((h.y - .12) / .3, 0, 1))); /* at the table elbows hang down, out of the neighbours */
       hq ??= qb.setFromEuler(eu.set((flat < 0 ? -1.1 : lift * .7) * 1, k * -1.35, 0, 'YXZ')); b['hand' + S].quaternion.copy(q).invert().multiply(hq); r.untwist(S, 'x');
       if (S === 'R') { this.gk = damp(this.gk || 0, this.armed ? 1 : 0, 14, dt); if (this.gk > .004) close(b, 0, true, this.gk); else if (this.gk0) open(b); this.gk0 = this.gk > .004; }
     }
     if (this.punch > 0) this.punch -= dt; if (W) this.head.copy(W.H); else this.head.set(0, .63, .06).applyAxisAngle(t1.set(1, 0, 0), lean * .8).multiplyScalar(APE).applyAxisAngle(UP, this.yaw).add(this.root.position).setY(y + (.63 * APE) + bob * APE - lean * .1); r.light(dt, this.zone);
     if (run > .3 && this.pos.y < .3) { const c = Math.floor(this.ph / 3.1416); if (c !== this.sc) { this.sc = c; snd.tap(this.pos, .7); } }
+  }
+  // nobody home: the arms and the head swing and drag behind wherever the body is taken
+  rag(dt) {
+    const r = this.rig, b = r.b, G = this.root, l = this.lie = damp(this.lie ?? 0, this.held || !this.down ? 0 : 1, this.held ? 9 : 6, dt), h = Math.min(dt, .033), sp = this.vel, sw = Math.sin(performance.now() / 700 + this.off) * .06; b.root.position.copy(b.root.userData.r); b.chest.position.copy(b.chest.userData.r); b.root.rotation.set(0, 0, 0); b.chest.rotation.set(.12 * (1 - l), 0, sw * (1 - l));
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), f = clamp((sp.x * sy + sp.z * cy) * .13, -.7, .7), s = clamp((sp.x * cy - sp.z * sy) * .13, -.7, .7); this.sf = damp(this.sf || 0, f, 5, dt); this.ss = damp(this.ss || 0, s, 5, dt); G.rotation.set(-1.45 * l + this.sf * (1 - l), this.yaw, -this.ss * (1 - l), 'YXZ'); G.position.set(this.pos.x, this.pos.y + LOW * APE * (1 - l) + .2 * l, this.pos.z); G.updateMatrixWorld(true);
+    b.head.rotation.set(.62 * (1 - l) - this.sf * .5 + .05 * l, 0, sw + this.ss * .5 + .42 * l * (this.off > 30 ? 1 : -1), 'YXZ'); b.jaw.rotation.x = .16; this.rig.u.uTalk.value.set(0, 0);
+    for (const [S, k] of [['L', 1], ['R', -1]]) { const R = (this.rp2 ??= {})[S] ??= { p: V3(this.pos.x, this.pos.y + .3, this.pos.z), v: V3() }, sh = t2.copy(r.rest['uarm' + S]).applyMatrix4(G.matrixWorld), L = .6 * APE; R.v.y -= 11 * h; R.v.multiplyScalar(Math.exp(-1.6 * h)); const o = t3.copy(R.p); R.p.addScaledVector(R.v, h); const d = t1.subVectors(R.p, sh), n = d.length(); if (n > L) R.p.copy(sh).addScaledVector(d, L / n); if (n > 4) R.p.copy(sh).setY(sh.y - L); R.p.y = Math.max(R.p.y, this.pos.y + .07); if (l > .5) { const g = t1.set(k * .46, .3, .02).applyMatrix4(G.matrixWorld); R.p.x += (g.x - R.p.x) * Math.min(1, h * 3); R.p.z += (g.z - R.p.z) * Math.min(1, h * 3); } R.v.subVectors(R.p, o).divideScalar(h || .016).clampLength(0, 8);
+      r.ik('uarm' + S, 'larm' + S, 'hand' + S, G.worldToLocal(t1.copy(R.p)), t3.set(k * .7, .1, -.5)); b['hand' + S].quaternion.identity(); r.untwist(S, 'x'); }
+    this.head.set(0, .63, .06).applyMatrix4(G.matrixWorld); r.light(dt, this.zone);
   }
   chestPos(o = V3()) { return o.copy(this.head).setY(this.head.y - (this.mon ? .7 : .42)); }
 }
@@ -67,12 +77,21 @@ export class Ape extends Walker {
 export const KINDS = { buttons: { title: 'BUTTONS', walk: 1.6, run: 5.1, reach: 1.9, h: 1.95, sight: 17, legs: ['L', 'R'], stride: .85, voice: .7, w: 1.3, face: 1.99 },
   violet: { title: 'THE MONSTER', walk: 1.6, run: 5.1, reach: 1.9, h: 1.95, sight: 17, stride: .85, voice: 1.1, w: .1, face: 1.95, float: 1 }, // a player wears this one: no legs, it goes on its hands
   nutcracker: { title: 'THE NUTCRACKER', walk: 1.5, run: 4.5, reach: 1.9, h: 1.98, sight: 17, legs: ['L', 'R'], stride: .8, voice: .85, w: 1.4, face: 1.93, stiff: 1, size: 1.25 },
-  stilts: { title: 'STILTS', walk: 1.9, run: 7.4, reach: 1.9, h: 1.05, sight: 22, legs: ['L', 'R'], stride: 1.25, voice: 1.35, w: 1.7, face: 2.1, sprint: 1, crawl: 1, size: 1.32 } };
+  stilts: { title: 'STILTS', walk: 1.9, run: 7.4, reach: 1.9, h: 1.05, sight: 22, legs: ['L', 'R'], stride: 1.25, voice: 1.35, w: 1.7, face: 2.1, sprint: 1, crawl: 1, size: 1.32 },
+  // only in the sandbox: somebody is always inside these
+  tatter: { title: 'TATTER', walk: 1.6, run: 5.1, reach: 1.9, h: 1.95, sight: 17, stride: .85, voice: 1.3, w: .1, face: 1.98, float: 1 },
+  krampus: { title: 'KRAMPUS', walk: 1.6, run: 5.1, reach: 1.9, h: 1.95, sight: 17, stride: .85, voice: 0.7, w: .1, face: 2.1, float: 1 },
+  cyclops: { title: 'ONE-EYE', walk: 1.6, run: 5.1, reach: 1.9, h: 1.95, sight: 17, stride: .85, voice: 0.9, w: .1, face: 1.95, float: 1 },
+  rot: { title: 'ROT', walk: 1.6, run: 5.1, reach: 1.9, h: 1.95, sight: 17, stride: .85, voice: 0.8, w: .1, face: 1.86, float: 1 },
+  mimic: { title: 'MIMIC', walk: 1.6, run: 5.1, reach: 1.9, h: 1.95, sight: 17, stride: .85, voice: 1.2, w: .1, face: 1.8, float: 1 },
+  stone: { title: 'STONE', walk: 1.6, run: 5.1, reach: 1.9, h: 1.95, sight: 17, stride: .85, voice: 0.55, w: .1, face: 1.9, float: 1 },
+  kaiju: { title: 'KAIJU', walk: 1.6, run: 5.1, reach: 1.9, h: 1.95, sight: 17, stride: .85, voice: 0.5, w: .1, face: 2.05, float: 1 } };
+export const FORMS = Object.keys(KINDS); // the order goes over the network
 // the purple light that hangs round it
 let aura; const haze = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 6, 64, 64, 64); g.addColorStop(0, 'rgba(150,90,255,.42)'); g.addColorStop(.45, 'rgba(110,50,220,.16)'); g.addColorStop(1, 'rgba(80,20,180,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); };
 export class Monster extends Walker {
-  constructor(z, kind, p) {
-    super(z); this.kind = kind; this.k = KINDS[kind]; this.size = this.k.size || 1; this.rig = new Rig(kind, this.size); this.root = this.rig.root; this.pos.copy(p); this.state = 'roam'; this.goal = null; this.t = rand(9); this.lost = 0; this.cool = 1.5; this.att = 0; this.voiceT = rand(3, 9); this.jaw = 0; this.eye = V3(); this.speedK = 1; this.dash = 0;
+  constructor(z, kind, p, size) {
+    super(z); this.kind = kind; this.k = KINDS[kind]; this.size = size || this.k.size || 1; if (size && this.k.crawl) this.rear = true; this.rig = new Rig(kind, this.size); this.root = this.rig.root; this.pos.copy(p); this.state = 'roam'; this.goal = null; this.t = rand(9); this.lost = 0; this.cool = 1.5; this.att = 0; this.voiceT = rand(3, 9); this.jaw = 0; this.eye = V3(); this.speedK = 1; this.dash = 0;
     this.feet = []; const b = this.rig.rest;
     if (this.k.legs) for (const l of this.k.legs) for (const S of typeof l === 'number' ? ['L', 'R'] : ['']) { const n = typeof l === 'number' ? ['u' + l + S, 'l' + l + S, 'e' + l + S] : ['uleg' + l, 'lleg' + l, 'foot' + l]; const h = b[n[2]].clone(); this.feet.push({ n, home: h, w: this.toW(h, V3()), a: V3(), t: 1, g: typeof l === 'number' ? (l + (S === 'L')) % 2 : l === 'L' ? 0 : 1, s: Math.sign(h.x) }); }
     this.lift = 0; this.sway = rand(9);
@@ -166,6 +185,7 @@ export class Monster extends Walker {
       if (f.t >= 1 && d > k.stride * (.35 + .5 * run) && (!busy || d > k.stride * 1.7)) { f.t = 0; f.a.copy(f.w); }
       if (f.t < 1) { f.t = Math.min(1, f.t + dt / clamp(.34 - run * .15, .12, .4)); const e = f.t * f.t * (3 - 2 * f.t); f.w.lerpVectors(f.a, t1, e); f.w.y = f.home.y * this.size + Math.sin(f.t * 3.14) * k.stride * (.32); if (f.t >= 1) k.w > .2 ? snd.step(f.w, k.w * .6) : snd.skit(f.w); }
       if (d > 3) f.w.copy(t1); const q = r.ik(f.n[0], f.n[1], f.n[2], this.toM(f.w, t2), t3.set(f.s * .15, 0, 1)); b[f.n[2]].quaternion.copy(q).invert(); }
+    if (b.wingL) { this.fl = damp(this.fl || 0, clamp(this.lift * .9 + run, 0, 1), 5, dt); const q = Math.sin(T * (2 + 7 * this.fl)) * (.07 + .4 * this.fl) + .1 * this.fl; b.wingL.rotation.set(0, -.12 * this.fl, q); b.wingR.rotation.set(0, .12 * this.fl, -q); }
     r.light(dt, this.zone);
   }
 }
